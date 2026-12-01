@@ -126,7 +126,7 @@ function mapsLink(route) {
   const url = `https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=${p(route[0])}&destination=${p(route[route.length - 1])}` + (wps ? `&waypoints=${encodeURIComponent(wps)}` : '');
   return `<a href="${url}" target="_blank" rel="noopener">Google Maps ↗</a>`;
 }
-function walkText(w) { return `🦮 <b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}`; }
+function walkText(w) { return `🦮 <b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${w.source === 'google' ? '<span class="tag">from Google</span>' : ''}`; }
 
 function render() {
   const weights = list('weight'), walks = list('walk'), meals = list('meal');
@@ -282,6 +282,122 @@ $('mAdd').onclick = () => {
   if (!(minutes > 0)) return toast('Enter the minutes walked');
   addEntry({ type: 'walk', ts: Date.now(), minutes, km: parseFloat($('mKm').value) || 0 });
   $('mMin').value = $('mKm').value = ''; toast('Walk saved');
+};
+
+// ---------- Google Maps Timeline import ----------
+// Handles the three export formats Google has used:
+//  A) Android on-device export: { semanticSegments: [{ startTime, endTime, activity: { topCandidate: { type: 'WALKING' }, distanceMeters, start: { latLng: '51.5°, -0.1°' } } }, { timelinePath: [{ point, time }] }] }
+//  B) iPhone export: [ { startTime, endTime, activity: { topCandidate: { type: 'walking' }, distanceMeters: '1234', start: 'geo:51.5,-0.1' } }, { timelinePath: [{ point: 'geo:..', durationMinutesOffsetFromStartTime: '5' }] } ]
+//  C) Older Google Takeout: { timelineObjects: [{ activitySegment: { activityType: 'WALKING', duration: { startTimestamp, endTimestamp }, distance, waypointPath, simplifiedRawPath } }] }
+const WALK_TYPES = /WALK|ON_FOOT|HIKING|RUNNING/i;
+function gmPoint(v) {
+  if (!v) return null;
+  if (typeof v === 'object') {
+    if (v.latLng) return gmPoint(v.latLng);
+    const la = v.latitudeE7 ?? v.latE7, lo = v.longitudeE7 ?? v.lngE7;
+    return la != null && lo != null ? [+(la / 1e7).toFixed(5), +(lo / 1e7).toFixed(5)] : null;
+  }
+  const m = String(v).match(/(-?\d+(?:\.\d+)?)[°\s]*,\s*(-?\d+(?:\.\d+)?)/);
+  return m ? [+(+m[1]).toFixed(5), +(+m[2]).toFixed(5)] : null;
+}
+function parseTimeline(data) {
+  const walks = [];
+  const add = (start, end, km, route, kind) => {
+    const s = Date.parse(start), e = Date.parse(end);
+    if (!s || !e || !WALK_TYPES.test(kind || '')) return;
+    const minutes = Math.round((e - s) / 60000);
+    if (minutes < 3) return;
+    walks.push({ start: s, end: e, minutes, km: +(km || 0).toFixed(2), route: (route || []).filter(Boolean) });
+  };
+  // Formats A and B share "segments" with activity / timelinePath.
+  const segs = Array.isArray(data) ? data : data.semanticSegments;
+  if (Array.isArray(segs)) {
+    const paths = [];   // [time, point]
+    segs.forEach(sg => {
+      if (!Array.isArray(sg.timelinePath)) return;
+      const base = Date.parse(sg.startTime);
+      sg.timelinePath.forEach(p => {
+        const t = p.time ? Date.parse(p.time) : base + (+p.durationMinutesOffsetFromStartTime || 0) * 60000;
+        const pt = gmPoint(p.point); if (pt && t) paths.push([t, pt]);
+      });
+    });
+    paths.sort((a, b) => a[0] - b[0]);
+    segs.forEach(sg => {
+      const a = sg.activity; if (!a) return;
+      const kind = a.topCandidate?.type || '';
+      const s = Date.parse(sg.startTime), e = Date.parse(sg.endTime);
+      let route = paths.filter(([t]) => t >= s && t <= e).map(p => p[1]);
+      if (route.length < 2) route = [gmPoint(a.start), gmPoint(a.end)];
+      let km = (+a.distanceMeters || 0) / 1000;
+      if (!km && route.length > 1) km = route.slice(1).reduce((d, p, i) => d + haversine(route[i], p), 0);
+      add(sg.startTime, sg.endTime, km, route, kind);
+    });
+  }
+  // Format C.
+  if (Array.isArray(data.timelineObjects)) {
+    data.timelineObjects.forEach(o => {
+      const a = o.activitySegment; if (!a) return;
+      const pts = (a.simplifiedRawPath?.points || a.waypointPath?.waypoints || []).map(gmPoint);
+      const route = [gmPoint(a.startLocation), ...pts, gmPoint(a.endLocation)];
+      add(a.duration?.startTimestamp, a.duration?.endTimestamp, (a.distance || a.waypointPath?.distanceMeters || 0) / 1000, route, a.activityType);
+    });
+  }
+  return walks.sort((x, y) => y.start - x.start);
+}
+
+let gmWalks = [];
+const gmId = w => 'gm-' + w.start;
+function gmIsDupe(w) {
+  if (entries[gmId(w)]) return 'already imported';
+  const clash = list('walk').find(x => x.ts < w.end && x.ts + x.minutes * 60000 > w.start);
+  return clash ? 'already tracked' : '';
+}
+function gmRender() {
+  const days = +$('gmRange').value;
+  const shown = gmWalks.filter(w => !days || w.start >= startOfDay() - (days - 1) * DAY);
+  $('gmList').innerHTML = shown.map(w => {
+    const i = gmWalks.indexOf(w), dupe = gmIsDupe(w);
+    return `<li class="${dupe ? 'dupe' : ''}" data-gm="${i}"><input type="checkbox" ${w.pick && !dupe ? 'checked' : ''} ${dupe ? 'disabled' : ''}>
+      <span class="what">🦮 <b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${dupe ? `<span class="tag">${dupe}</span>` : ''}
+      <span class="who">${new Date(w.start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtTime(w.start)}–${fmtTime(w.end)}</span></span>${mapsLink(w.route)}</li>`;
+  }).join('') || '<li>No walks in this period.</li>';
+  $('gmList').querySelectorAll('li[data-gm]').forEach(el => {
+    const w = gmWalks[+el.dataset.gm], cb = el.querySelector('input');
+    el.onclick = ev => { if (ev.target.tagName === 'A' || cb.disabled) return; if (ev.target !== cb) cb.checked = !cb.checked; w.pick = cb.checked; gmCount(); };
+  });
+  gmCount();
+}
+function gmCount() {
+  const n = gmWalks.filter(w => w.pick && !gmIsDupe(w) && (!+$('gmRange').value || w.start >= startOfDay() - (+$('gmRange').value - 1) * DAY)).length;
+  $('gmSave').textContent = n ? `Save ${n} walk${n === 1 ? '' : 's'}` : 'Tick the walks to save';
+  $('gmSave').disabled = !n;
+}
+$('gmFile').onchange = async ev => {
+  const file = ev.target.files[0]; ev.target.value = '';
+  if (!file) return;
+  toast('Reading Timeline…');
+  try {
+    gmWalks = parseTimeline(JSON.parse(await file.text()));
+  } catch { return toast("That doesn't look like a Google Timeline file"); }
+  if (!gmWalks.length) return toast('No walks found in that file');
+  gmWalks.forEach(w => { w.pick = true; });
+  $('gmResults').classList.remove('hidden');
+  gmRender();
+  toast(`Found ${gmWalks.length} walks`);
+};
+$('gmRange').onchange = gmRender;
+$('gmAll').onclick = () => { gmWalks.forEach(w => { w.pick = true; }); gmRender(); };
+$('gmNone').onclick = () => { gmWalks.forEach(w => { w.pick = false; }); gmRender(); };
+$('gmSave').onclick = () => {
+  const days = +$('gmRange').value;
+  const pick = gmWalks.filter(w => w.pick && !gmIsDupe(w) && (!days || w.start >= startOfDay() - (days - 1) * DAY));
+  pick.forEach(w => {
+    let route = w.route;
+    if (route.length > 300) { const step = route.length / 300; route = Array.from({ length: 300 }, (_, i) => w.route[Math.floor(i * step)]); }
+    addEntry({ id: gmId(w), type: 'walk', ts: w.start, minutes: w.minutes, km: w.km, route, source: 'google' });
+  });
+  toast(`Saved ${pick.length} walk${pick.length === 1 ? '' : 's'} from Google Maps`);
+  gmWalks = []; $('gmResults').classList.add('hidden');
 };
 
 // ---------- food ----------

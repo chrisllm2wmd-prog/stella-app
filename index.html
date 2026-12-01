@@ -100,6 +100,35 @@
       </div>
     </div>
     <div class="card">
+      <h2>Import from Google Maps</h2>
+      <p class="hint">Pull in walks that Google Maps Timeline recorded on your phone.</p>
+      <label class="btn">📂 Choose Timeline file<input id="gmFile" type="file" accept=".json,application/json" hidden></label>
+      <details class="how">
+        <summary>How do I get the file?</summary>
+        <ol>
+          <li><b>Android:</b> Google Maps app → your profile picture → <b>Your Timeline</b> → ⋮ → <b>Settings</b> → <b>Export Timeline data</b>. If it's not there: phone <b>Settings → Location → Location services → Timeline → Export Timeline data</b>.</li>
+          <li><b>iPhone:</b> Google Maps app → your profile picture → <b>Your Timeline</b> → ⋯ → <b>Location and privacy settings</b> → <b>Export Timeline data</b>.</li>
+          <li>Save the file, then tap <b>Choose Timeline file</b> above and pick it.</li>
+        </ol>
+        <p class="hint">The file stays on your phone. Only the walks you tick are saved to Stella's app.</p>
+      </details>
+      <div id="gmResults" class="hidden">
+        <div class="row gm-bar">
+          <select id="gmRange">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 3 months</option>
+            <option value="0">Everything</option>
+          </select>
+          <button class="btn ghost" id="gmAll">Tick all</button>
+          <button class="btn ghost" id="gmNone">Untick all</button>
+        </div>
+        <p class="hint">Untick any walk Stella wasn't on.</p>
+        <ul id="gmList" class="list gm-list"></ul>
+        <button class="btn big" id="gmSave">Save ticked walks</button>
+      </div>
+    </div>
+    <div class="card">
       <h2>Minutes walked per week</h2>
       <div class="chart-box"><canvas id="walkChart"></canvas></div>
     </div>
