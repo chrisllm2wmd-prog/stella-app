@@ -40,6 +40,7 @@
       </ol>
       <button class="btn ghost" id="welcomeHide">Hide this</button>
     </div>
+    <div id="walkBanner" class="banner hidden" data-go="walks"></div>
     <div id="chonkBanner" class="chonk hidden"></div>
     <div id="reminderBanner" class="banner hidden">
       ⚖️ Weigh-in parade is overdue! Recruit to the scales. <button data-go="weight">Weigh now</button>
@@ -130,19 +131,30 @@
   <section id="tab-walks" class="tab">
     <button class="help-link" data-help="walks">ⓘ How patrols work</button>
     <div class="card">
-      <h2>Track a patrol</h2>
-      <div id="map" class="map"></div>
-      <div class="live">
-        <div><b id="liveTime">00:00</b><span>time</span></div>
-        <div><b id="liveKm">0.00</b><span>km</span></div>
+      <h2 id="patrolTitle">Start a patrol</h2>
+      <div id="patrolIdle">
+        <label>⭐ Which route?
+          <select id="favPick"></select></label>
+        <button class="btn big" id="timerBtn">⏱️ Start timer</button>
+        <p class="hint">Just a timer, no GPS, so it <b>keeps counting with the app closed</b> or the phone locked. Tap <b>End patrol</b> when you get home. The route's distance is filled in for you.</p>
+        <div class="or"><span>or</span></div>
+        <button class="btn ghost big" id="walkBtn">📡 New route: track with GPS</button>
+        <p class="hint">Draws the route on a map so you can save it as a favourite. Keep the app open with the screen on, because phones pause GPS when the app is closed.</p>
       </div>
-      <label id="walkPhoto" class="btn ghost big hidden">📷 Take a photo on this walk<input id="walkPhotoIn" type="file" accept="image/*" capture="environment" hidden></label>
-      <button class="btn big" id="walkBtn">▶ Start patrol</button>
-      <p class="hint">Uses your phone's GPS. Keep the app open with the screen on while you walk; phones pause GPS for web apps when the screen is off.</p>
+      <div id="patrolLive" class="hidden">
+        <p class="patrol-what" id="patrolWhat"></p>
+        <div id="map" class="map"></div>
+        <div class="live">
+          <div><b id="liveTime">00:00</b><span>time</span></div>
+          <div id="liveKmBox"><b id="liveKm">0.00</b><span>km</span></div>
+        </div>
+        <label id="walkPhoto" class="btn ghost big">📷 Take a photo on this walk<input id="walkPhotoIn" type="file" accept="image/*" capture="environment" hidden></label>
+        <button class="btn big" id="endBtn">■ End patrol</button>
+      </div>
     </div>
     <div class="card">
-      <h2>⭐ Our walks</h2>
-      <p class="hint">Your named walks. Tap <b>✓ Done</b> to log one you've just done, or tap the name to see it, walk it with GPS, or rename it. To add one, tap any walk in your history and choose <b>Name this walk</b>.</p>
+      <h2>⭐ Favourite routes</h2>
+      <p class="hint">Tap <b>⏱️ Go</b> as you leave, or <b>✓ Done</b> to log one you've already done. Tap a name to see its map, rename it or remove it. New favourites: save one when you finish a GPS patrol, or tap any walk in the Patrol log and choose <b>Name this walk</b>.</p>
       <ul id="routeList" class="list"></ul>
     </div>
     <div class="card">
@@ -358,33 +370,40 @@
         <p>The alert appears on <b>Base</b> and the <b>Weigh-in</b> tab, and goes away once her weight settles.</p>
       </details>
 
-      <details id="help-walks"><summary>🦮 Tracking walks</summary>
+      <details id="help-walks"><summary>🦮 Going on a patrol (walk)</summary>
+        <p><b>Doing a usual route? Use the timer</b> (easiest, works with the app closed):</p>
         <ol>
-          <li>Go to <b>Patrols</b> and tap <b>▶ Start patrol</b>. Allow location when asked.</li>
-          <li>Your route draws on the map as you walk, with the time and distance underneath.</li>
-          <li>Tap <b>📷 Take a photo on this walk</b> any time. The photo is pinned to the spot on the map.</li>
-          <li>Tap <b>■ End patrol</b> when you're home.</li>
+          <li>As you leave, go to <b>Patrols</b>, pick the route under <b>⭐ Which route?</b> and tap <b>⏱️ Start timer</b>. Or tap <b>⏱️ Go</b> next to it in <b>Favourite routes</b>.</li>
+          <li>Put your phone away. You can close the app; the timer keeps counting.</li>
+          <li>When you're home, open the app and tap <b>■ End patrol</b> (on Patrols, or the orange bar on Base).</li>
+          <li>The <b>Patrol complete</b> screen shows the minutes. Fix them if you forgot to stop, then tap <b>💾 Save patrol</b>.</li>
         </ol>
-        <p><b>Important:</b> keep the app open with the screen on while walking (put the phone in your pocket with the screen awake). Phones stop GPS for web apps when the screen turns off. If you forget, use the Google Maps import below to catch up.</p>
-        <p><b>Forgot to track?</b> Type the minutes (and km if you know them) under <b>Or add one manually</b>.</p>
-        <p>Tap any walk in <b>Patrol log</b> to see its route map and its photos, open it in Google Maps, or <b>name it</b> so you can pick it again (see "Named walks").</p>
+        <p><b>New route? Track it with GPS:</b></p>
+        <ol>
+          <li>Tap <b>📡 New route: track with GPS</b> and allow location when asked.</li>
+          <li>Your route draws on the map with the time and distance. <b>Keep the app open with the screen on</b>: phones pause GPS when a web app is closed or the screen turns off.</li>
+          <li>Tap <b>📷 Take a photo on this walk</b> any time. It's pinned to that spot on the map.</li>
+          <li>Tap <b>■ End patrol</b>. On <b>Patrol complete</b>, tick <b>⭐ Save as a favourite route</b> and give it a name, so next time you can just use the timer. Then tap <b>💾 Save patrol</b>.</li>
+        </ol>
+        <p>On Patrol complete you can also tap <b>↩ Keep walking</b> (if you pressed End by mistake) or <b>🗑 Discard</b>.</p>
+        <p><b>Forgot to start one?</b> Use <b>✓ Done</b> next to a favourite route, or type the minutes under <b>Or add one manually</b>.</p>
+        <p>Tap any walk in the <b>Patrol log</b> to see its map and photos, or open it in Google Maps.</p>
       </details>
 
-      <details id="help-routes"><summary>⭐ Named walks (doing a walk again)</summary>
-        <p>Give your regular walks a name, like <i>"Park loop"</i> or <i>"Canal to the bridge"</i>, so you can pick them again without tracking.</p>
-        <p><b>Naming a walk</b></p>
-        <ol>
-          <li>Go to <b>Patrols</b> and tap any walk in <b>Patrol log</b>. It can be tracked, imported from Google Maps, or added by hand.</li>
-          <li>Tap <b>⭐ Name this walk</b> and type a name.</li>
-          <li>It now appears under <b>⭐ Our walks</b>.</li>
-        </ol>
-        <p><b>Doing it again</b></p>
+      <details id="help-routes"><summary>⭐ Favourite routes</summary>
+        <p>Your regular walks, like <i>"Park loop"</i> or <i>"Canal to the bridge"</i>. Each one remembers its map and distance, so you only need to time the walk.</p>
+        <p><b>Adding a favourite:</b></p>
         <ul>
-          <li><b>Quickest:</b> under Our walks, tap <b>✓ Done</b> next to the walk. Check the minutes and time, then tap <b>Save</b>. The route and distance are filled in for you.</li>
-          <li><b>With GPS:</b> tap the walk's name, then <b>▶ Walk it now</b>. The route shows as a dotted guide line on the map while you track.</li>
+          <li>After a GPS patrol, tick <b>⭐ Save as a favourite route</b> on the Patrol complete screen.</li>
+          <li>Or tap any walk in the <b>Patrol log</b> (tracked, imported from Google Maps, or typed in) and tap <b>⭐ Name this walk</b>.</li>
         </ul>
-        <p>Tap a named walk's name to see how often you've done it, rename it, open it in Google Maps, or remove it. Removing a named walk doesn't delete past walks.</p>
-        <p><b>Automatic:</b> when you import from Google Maps or track a walk that starts and ends in the same places as a named walk, with about the same distance, the app labels it with that name.</p>
+        <p><b>Using one:</b></p>
+        <ul>
+          <li><b>⏱️ Go:</b> starts the timer for that route as you leave.</li>
+          <li><b>✓ Done:</b> logs it afterwards if you forgot the timer.</li>
+          <li><b>Tap the name</b> to see its map, how often you've done it, rename it, walk it with GPS (dotted guide line), or remove it. Removing a favourite doesn't delete past walks.</li>
+        </ul>
+        <p><b>Automatic:</b> a GPS patrol or Google Maps import that starts and ends in the same places as a favourite, with about the same distance, gets labelled with that favourite's name.</p>
       </details>
 
       <details id="help-google"><summary>🗺️ Importing walks from Google Maps</summary>

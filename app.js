@@ -44,6 +44,7 @@ let photos = {};                                   // id -> { id, ts, by, captio
 let photoFilter = 'all';
 let modalMap = null;
 
+const RETURNING = load('stella.seedv', 0) > 0;   // has this phone opened the app before?
 // Known weigh-ins, added once per phone (fixed ids, so phones never duplicate them).
 if (load('stella.seedv', 0) < 3) {
   [['seed-2026-11-25', 10.3, new Date(2026, 10, 25, 9), "Stella's card"],
@@ -56,10 +57,28 @@ if (load('stella.seedv', 0) < 3) {
 
 const list = type => Object.values(entries).filter(e => e.type === type).sort((a, b) => b.ts - a.ts);
 
+// Firestore can't store arrays inside arrays, so routes ([[lat, lng], …]) travel as a "lat,lng;lat,lng" string.
+function toRemote(e) {
+  if (!Array.isArray(e.route)) return e;
+  const r = Object.assign({}, e, { routeStr: e.route.map(p => p.join(',')).join(';') });
+  delete r.route; return r;
+}
+function fromRemote(e) {
+  if (typeof e.routeStr !== 'string') return e;
+  const r = Object.assign({}, e, { route: e.routeStr ? e.routeStr.split(';').map(s => s.split(',').map(Number)) : [] });
+  delete r.routeStr; return r;
+}
+function pushEntry(e) {
+  // Never let a sync problem stop the phone from saving: local first, then try the family copy.
+  if (!fb) return;
+  try { fb.famRef.collection('entries').doc(e.id).set(toRemote(e)).catch(err => toast('Sync failed: ' + err.message)); }
+  catch (err) { toast('Sync failed: ' + err.message); }
+}
 function addEntry(e) {
   e.id = e.id || uid(); e.by = e.by || me || 'Someone';
-  entries[e.id] = e; save('stella.entries', entries); render();
-  if (fb) fb.famRef.collection('entries').doc(e.id).set(e).catch(err => toast('Sync failed: ' + err.message));
+  entries[e.id] = e; save('stella.entries', entries);
+  try { render(); } catch (err) { console.error(err); }
+  pushEntry(e);
 }
 function delEntry(id) {
   if (!confirm('Delete this entry?')) return;
@@ -97,7 +116,7 @@ function showTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   window.scrollTo(0, 0);
-  if (name === 'walks') setTimeout(initMap, 50);
+  if (name === 'walks' && walk && walk.mode !== 'timer') setTimeout(() => { initMap(); map && map.invalidateSize(); }, 50);
   render();
 }
 function openHelp(section) {
@@ -108,8 +127,9 @@ function openHelp(section) {
 }
 // One click handler for buttons that move around the app.
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-did],[data-tab],[data-go],[data-help],[data-back],[data-go-settings],[data-photo],[data-walk],[data-route],[data-phf]');
+  const t = ev.target.closest('[data-gor],[data-did],[data-tab],[data-go],[data-help],[data-back],[data-go-settings],[data-photo],[data-walk],[data-route],[data-phf]');
   if (!t || ev.target.closest('button.del, a[target]')) return;
+  if (t.dataset.gor) return beginWalk(t.dataset.gor, 'timer');
   if (t.dataset.did) return openLogRoute(t.dataset.did);
   if (t.dataset.route) return openRoute(t.dataset.route);
   if (t.tagName === 'A') ev.preventDefault();
@@ -240,11 +260,15 @@ function render() {
   // weight
   $('wList').innerHTML = weights.map(w => li(w, `<b>${w.kg.toFixed(1)} kg</b>`)).join('');
   // walks
+  const favs = list('route').sort((a, b) => a.name.localeCompare(b.name)), cur = $('favPick').value;
+  $('favPick').innerHTML = '<option value="">No favourite: just time it</option>' +
+    favs.map(r => `<option value="${esc(r.id)}">⭐ ${esc(r.name)}${r.km ? ` (${r.km.toFixed(1)} km)` : ''}</option>`).join('');
+  if (cur && favs.some(r => r.id === cur)) $('favPick').value = cur;
   $('routeList').innerHTML = list('route').sort((a, b) => a.name.localeCompare(b.name)).map(r => {
     const s = routeStats(r);
     return `<li data-route="${esc(r.id)}" style="cursor:pointer"><span class="what">⭐ <b>${esc(r.name)}</b>
       <span class="who">${r.km ? r.km.toFixed(1) + ' km · ' : ''}usually ${s.usual} min · ${s.done.length ? `done ${s.done.length}× · last ${agoText(s.last.ts)}` : 'not done yet'}</span></span>
-      <button class="btn sm" data-did="${esc(r.id)}">✓ Done</button></li>`;
+      <button class="btn sm" data-gor="${esc(r.id)}">⏱️ Go</button><button class="btn ghost sm" data-did="${esc(r.id)}">✓ Done</button></li>`;
   }).join('') || '<li class="hint">No named walks yet. Tap a walk below and choose ⭐ Name this walk.</li>';
   const phCount = {}; Object.values(photos).forEach(p => { if (p.walkId) phCount[p.walkId] = (phCount[p.walkId] || 0) + 1; });
   $('walkList').innerHTML = walks.map(w => li(w, walkText(w) + (phCount[w.id] ? `<span class="tag">📷 ${phCount[w.id]}</span>` : ''), '<span class="link">›</span>')
@@ -444,11 +468,16 @@ function haversine([a1, o1], [a2, o2]) {
   const h = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+function elapsedText(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${two(m)}:${two(s % 60)}`;
+}
 function tick() {
   if (!walk) return;
-  const s = Math.floor((Date.now() - walk.start) / 1000);
-  $('liveTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  $('liveKm').textContent = walk.km.toFixed(2);
+  $('liveTime').textContent = elapsedText(Date.now() - walk.start);
+  $('liveKm').textContent = (walk.km || 0).toFixed(2);
+  const r = walk.routeId && entries[walk.routeId];
+  $('walkBanner').innerHTML = `⏱️ Patrol under way${r ? `: ${esc(r.name)}` : ''} · <b>${Math.floor((Date.now() - walk.start) / 60000)} min</b> <button>End patrol</button>`;
 }
 function onPos(p) {
   if (!walk || p.coords.accuracy > 40) return;   // ignore poor GPS fixes
@@ -460,13 +489,27 @@ function onPos(p) {
   if (map) { line.setLatLngs(walk.pts); dot.setLatLng(pt).addTo(map); map.panTo(pt); }
   tick();
 }
+function startTimer() { clearInterval(timer); timer = setInterval(tick, 1000); tick(); }
 async function startTracking() {
+  startTimer();
   if (!navigator.geolocation) return toast('GPS not available on this device');
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(onPos, err => toast('GPS: ' + err.message), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
-  timer = setInterval(tick, 1000); tick();
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-  $('walkBtn').textContent = '■ End patrol'; $('walkBtn').classList.add('stop');
-  $('walkPhoto').classList.remove('hidden');
+}
+// Show either the "start a patrol" choices or the live patrol panel.
+function showPatrol() {
+  const live = !!walk, gps = live && walk.mode !== 'timer';
+  $('patrolIdle').classList.toggle('hidden', live); $('patrolLive').classList.toggle('hidden', !live);
+  $('walkBanner').classList.toggle('hidden', !live);
+  $('patrolTitle').textContent = !live ? 'Start a patrol' : gps ? '📡 Patrol under way (GPS)' : '⏱️ Patrol under way';
+  if (!live) return;
+  const r = walk.routeId && entries[walk.routeId];
+  $('patrolWhat').innerHTML = (r ? `⭐ <b>${esc(r.name)}</b>${r.km ? ` · ${r.km.toFixed(1)} km` : ''}` : gps ? '📡 <b>New route</b>' : '⏱️ <b>Timing a patrol</b>') +
+    ` · started ${fmtTime(walk.start)}` + (gps ? '' : '<br><small>Timer keeps going if you close the app. Tap End patrol when you get home.</small>');
+  $('map').classList.toggle('hidden', !gps); $('liveKmBox').classList.toggle('hidden', !gps);
+  if (gps) setTimeout(() => { initMap(); map && map.invalidateSize(); drawGuide(); }, 100);
+  tick();
 }
 $('walkPhotoIn').onchange = async ev => {
   const files = [...ev.target.files]; ev.target.value = '';
@@ -483,34 +526,83 @@ function drawGuide() {
   guide = L.polyline(r.route, { color: '#e8641b', weight: 4, dashArray: '6 8', opacity: .9 }).addTo(map);
   if (!walk.pts.length) map.fitBounds(guide.getBounds(), { padding: [20, 20] });
 }
-function beginWalk(routeId) {
-  if (walk) return toast('A walk is already going');
-  walk = { id: uid(), start: Date.now(), pts: [], km: 0 };
+function beginWalk(routeId, mode = 'gps') {
+  if (walk) { showTab('walks'); return toast('A patrol is already under way. End it first'); }
+  walk = { id: uid(), start: Date.now(), pts: [], km: 0, mode };
   if (routeId) walk.routeId = routeId;
   save('stella.walk', walk);
-  showTab('walks');
-  setTimeout(() => { if (line) line.setLatLngs([]); drawGuide(); }, 150);
-  startTracking();
-  toast(routeId ? `Patrolling ${entries[routeId].name}. Follow the dotted line` : 'Patrol started. Move out!');
+  closeModal(); showTab('walks');
+  if (line) line.setLatLngs([]);
+  showPatrol();
+  if (mode === 'gps') startTracking(); else startTimer();
+  const r = routeId && entries[routeId];
+  toast(mode === 'timer' ? `⏱️ Timer started${r ? `: ${r.name}` : ''}. Move out!` : r ? `Patrolling ${r.name}. Follow the dotted line` : '📡 GPS patrol started. Move out!');
 }
-$('walkBtn').onclick = () => {
-  if (!walk) return beginWalk();
-  navigator.geolocation.clearWatch(watchId); clearInterval(timer); wakeLock?.release?.(); wakeLock = null;
-  const minutes = Math.max(1, Math.round((Date.now() - walk.start) / 60000));
-  let route = walk.pts;
-  if (route.length > 300) { const step = route.length / 300; route = Array.from({ length: 300 }, (_, i) => route[Math.floor(i * step)]).concat([walk.pts[walk.pts.length - 1]]); }
-  const done = { id: walk.id || uid(), type: 'walk', ts: walk.start, minutes, km: +walk.km.toFixed(2), route };
-  const rid = walk.routeId || matchRoute(done)?.id;
-  if (rid) done.routeId = rid;
-  addEntry(done);
+function compactRoute(pts) {
+  if (!pts || pts.length <= 300) return pts || [];
+  const step = pts.length / 300;
+  return Array.from({ length: 300 }, (_, i) => pts[Math.floor(i * step)]).concat([pts[pts.length - 1]]);
+}
+// Stop everything and go back to the "start a patrol" panel.
+function clearWalk() {
+  if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+  watchId = null; clearInterval(timer); wakeLock?.release?.(); wakeLock = null;
   walk = null; save('stella.walk', null);
   if (guide) { guide.remove(); guide = null; }
-  $('walkBtn').textContent = '▶ Start patrol'; $('walkBtn').classList.remove('stop');
-  $('walkPhoto').classList.add('hidden');
-  if (map) map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); });
+  if (map) { line.setLatLngs([]); dot.remove(); map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); }); }
   $('liveTime').textContent = '00:00'; $('liveKm').textContent = '0.00';
-  toast(`Patrol complete: ${minutes} min. ${pick(QUIPS.walk)}`);
-};
+  showPatrol(); render();
+}
+// "Patrol complete" sheet: check the details, optionally save as a favourite, then save or discard.
+function openFinish() {
+  const w = walk; if (!w) return;
+  const mins = Math.max(1, Math.round(((w.endAt || Date.now()) - w.start) / 60000));
+  const route = compactRoute(w.pts), hasRoute = route.length > 1;
+  const r = w.routeId && entries[w.routeId];
+  const guess = !r && hasRoute ? matchRoute({ route, km: w.km }) : null;
+  const km = w.mode === 'timer' ? (r && r.km) || 0 : +(w.km || 0).toFixed(2);
+  openModal(`<h2>🎖️ Patrol complete</h2>
+    <p class="hint">${r ? `⭐ <b>${esc(r.name)}</b> · ` : guess ? `Looks like ⭐ <b>${esc(guess.name)}</b> · ` : ''}started ${fmtTime(w.start)}, ${agoText(w.start)}</p>
+    ${hasRoute ? '<div id="fnMap" class="map"></div>' : ''}
+    <div class="form-grid">
+      <label>Minutes <input id="fnMin" type="number" min="1" inputmode="numeric" value="${mins}"></label>
+      <label>km <input id="fnKm" type="number" step="0.01" min="0" inputmode="decimal" value="${km || ''}" placeholder="optional"></label>
+    </div>
+    <p class="hint">Forgot to stop the timer? Just fix the minutes before saving.</p>
+    ${r || guess ? '' : `<label class="check"><input type="checkbox" id="fnFav"> ⭐ Save as a favourite route</label>
+      <input id="fnName" class="hidden" placeholder="Route name, e.g. Park loop" maxlength="40">`}
+    <button class="btn big" id="fnSave">💾 Save patrol</button>
+    <div class="row"><button class="btn ghost" id="fnKeep">↩ Keep walking</button><button class="btn ghost danger" id="fnDiscard">🗑 Discard</button></div>`);
+  if ($('fnFav')) $('fnFav').onchange = () => { $('fnName').classList.toggle('hidden', !$('fnFav').checked); if ($('fnFav').checked) $('fnName').focus(); };
+  $('fnKeep').onclick = () => { delete walk.endAt; save('stella.walk', walk); closeModal(); };
+  $('fnDiscard').onclick = () => { if (confirm("Discard this patrol? It won't be saved.")) { closeModal(); clearWalk(); toast('Patrol discarded. As you were.'); } };
+  $('fnSave').onclick = () => {
+    const minutes = parseInt($('fnMin').value, 10), kmVal = parseFloat($('fnKm').value) || 0;
+    if (!(minutes > 0)) return toast('Check the minutes');
+    let routeId = (r && r.id) || (guess && guess.id) || null;
+    if ($('fnFav') && $('fnFav').checked) {
+      const name = $('fnName').value.trim(); if (!name) return toast('Give the route a name');
+      const fav = { id: uid(), type: 'route', name, ts: Date.now(), route, km: kmVal, minutes };
+      addEntry(fav); routeId = fav.id;
+    }
+    const done = { id: w.id || uid(), type: 'walk', ts: w.start, minutes, km: kmVal, route: hasRoute ? route : ((r && r.route) || []) };
+    if (routeId) done.routeId = routeId;
+    addEntry(done);
+    closeModal(); clearWalk();
+    toast(`Patrol saved: ${minutes} min. ${pick(QUIPS.walk)}`);
+  };
+  if (hasRoute && typeof L !== 'undefined') {
+    modalMap = L.map('fnMap', { zoomControl: false, attributionControl: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
+    const ln = L.polyline(route, { color: '#e8641b', weight: 5 }).addTo(modalMap);
+    modalMap.fitBounds(ln.getBounds(), { padding: [24, 24] });
+    setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
+  }
+}
+$('walkBtn').onclick = () => beginWalk(null, 'gps');
+$('timerBtn').onclick = () => beginWalk($('favPick').value || null, 'timer');
+$('endBtn').onclick = () => { if (!walk) return; walk.endAt = Date.now(); save('stella.walk', walk); openFinish(); };
+$('walkBanner').onclick = ev => { if (ev.target.tagName === 'BUTTON' && walk) { showTab('walks'); $('endBtn').click(); } };
 document.addEventListener('visibilitychange', async () => {
   if (walk && document.visibilityState === 'visible' && !wakeLock) { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
 });
@@ -804,13 +896,15 @@ function openRoute(id) {
     <p class="hint">${r.km ? `<b>${r.km.toFixed(2)} km</b> · ` : ''}usually <b>${s.usual} min</b> · ${s.done.length ? `done <b>${s.done.length}×</b>, last ${agoText(s.last.ts)}` : 'not done yet'}</p>
     ${hasRoute ? '<div id="rtMap" class="map"></div>' : ''}
     <button class="btn big" id="rtDid">✓ We did this walk</button>
-    ${hasRoute ? '<button class="btn ghost big" id="rtGo">▶ Walk it now with GPS</button>' : ''}
+    <button class="btn big" id="rtTimer">⏱️ Start timer for this route</button>
+    ${hasRoute ? '<button class="btn ghost big" id="rtGo">📡 Walk it with GPS</button>' : ''}
     ${pics.length ? `<h2>Photos from this walk</h2><div class="strip">${pics.map(thumbBtn).join('')}</div>` : ''}
     ${s.done.length ? `<h2>History</h2><ul class="list">${s.done.slice(0, 10).map(w => `<li data-walk="${esc(w.id)}" style="cursor:pointer"><span class="what"><b>${w.minutes} min</b><span class="who">${fmtDate(w.ts)} · ${fmtTime(w.ts)} · ${esc(w.by)}</span></span>›</li>`).join('')}</ul>` : ''}
     <div class="row" style="margin-top:8px">${hasRoute ? mapsLink(r.route) : ''}<button class="btn ghost danger" id="rtDel">Remove from Our walks</button></div>`);
   $('rtName').onchange = () => { const n = $('rtName').value.trim(); if (n) { addEntry(Object.assign({}, r, { name: n })); toast('Renamed'); } };
   $('rtDid').onclick = () => openLogRoute(id);
-  if ($('rtGo')) $('rtGo').onclick = () => { closeModal(); beginWalk(id); };
+  if ($('rtGo')) $('rtGo').onclick = () => beginWalk(id, 'gps');
+  $('rtTimer').onclick = () => beginWalk(id, 'timer');
   $('rtDel').onclick = () => {
     if (!confirm(`Remove "${r.name}" from Our walks? Past walks are kept.`)) return;
     delete entries[id]; save('stella.entries', entries); if (fb) fb.famRef.collection('entries').doc(id).delete().catch(() => {});
@@ -921,7 +1015,7 @@ async function connect(cfg) {
     // queues offline changes itself, and re-uploading would bring back things others deleted.
     const flag = 'stella.uploaded.' + cfg.family;
     if (!load(flag, false)) {
-      const batch = db.batch(); Object.values(entries).forEach(e => batch.set(famRef.collection('entries').doc(e.id), e, { merge: true }));
+      const batch = db.batch(); Object.values(entries).forEach(e => batch.set(famRef.collection('entries').doc(e.id), toRemote(e), { merge: true }));
       await batch.commit();
       for (const p of Object.values(photos)) {
         await famRef.collection('photos').doc(p.id).set(p);
@@ -930,9 +1024,16 @@ async function connect(cfg) {
       }
       save(flag, true);
     }
+    // One-off repair: walks with routes failed to sync before routes were encoded. Send this phone's copies up again.
+    if (!load('stella.resync2.' + cfg.family, false)) {
+      try {
+        const batch = db.batch(); Object.values(entries).forEach(e => batch.set(famRef.collection('entries').doc(e.id), toRemote(e), { merge: true }));
+        await batch.commit(); save('stella.resync2.' + cfg.family, true);
+      } catch (err) { console.warn('resync', err); }
+    }
     fb = { db, famRef };
     famRef.collection('entries').onSnapshot(snap => {
-      entries = {}; snap.forEach(d => { entries[d.id] = d.data(); });
+      entries = {}; snap.forEach(d => { entries[d.id] = fromRemote(d.data()); });
       save('stella.entries', entries); render(); maybeNotify();
     }, err => { status.textContent = 'Sync error: ' + err.message; status.classList.remove('on'); });
     famRef.collection('photos').onSnapshot(snap => {
@@ -981,12 +1082,62 @@ if (location.hash.startsWith('#join=') || location.hash.startsWith('#setup=')) {
   history.replaceState(null, '', location.pathname);
 }
 fillSettings(); render(); renderPhotos();
-if (walk) { showTab('walks'); startTracking(); toast('Walk still going'); }
+if (walk) {
+  // A patrol was running when the app closed: carry on where it left off.
+  if (!walk.mode) walk.mode = 'gps';
+  showTab('walks'); showPatrol();
+  if (walk.mode === 'gps') startTracking(); else startTimer();
+  if (walk.endAt) setTimeout(openFinish, 400);
+  else toast(`⏱️ Patrol still under way: ${Math.floor((Date.now() - walk.start) / 60000)} min so far`);
+} else showPatrol();
 navigator.storage?.persist?.().catch(() => {});
 idb.all('photos').catch(() => []).then(list => {
   (list || []).forEach(p => { photos[p.id] = p; });
   renderPhotos(); render();
   const saved = load('stella.fb', null); if (saved) connect(saved);
 });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').then(maybeNotify).catch(() => {});
+// ---------- "new orders from HQ": what's new after an update ----------
+const APP_VERSION = '2026.12.01-7';
+const WHATS_NEW = [
+  "<b>Patrols no longer restart after you stop them.</b> (Saving a GPS route was quietly crashing. It's been court-martialled.)",
+  "<b>New Patrol complete screen.</b> Check the minutes, save the patrol, save it as a ⭐ favourite route, keep walking, or bin it.",
+  "<b>Favourite routes with a timer.</b> Pick the route before you leave and tap ⏱️ Start timer. It keeps counting with the app closed. Tap End patrol when you're home.",
+  "<b>Forgot to stop the timer?</b> Fix the minutes on the Patrol complete screen.",
+  "<b>Updates now announce themselves</b>, as you can see. Lucky you.",
+];
+function showWhatsNew() {
+  openModal(`<h2>📯 New orders from HQ</h2>
+    <p class="orders"><b>Attention!</b> Following a relentless barrage of moaning from you bloody users making stupid complaints, HQ has been forced to make the following changes. Here are the solutions, you ungrateful lot:</p>
+    <ul class="news">${WHATS_NEW.map(x => `<li>${x}</li>`).join('')}</ul>
+    <p class="hint"><b>Any other improvement suggestions:</b> put them on a stamped addressed envelope and post them to someone who gives a damn.</p>
+    <button class="btn big" id="wnOk">🎖️ Yes, Sergeant!</button>`);
+  $('wnOk').onclick = closeModal;
+}
+if (load('stella.version', null) !== APP_VERSION) {
+  if (RETURNING) setTimeout(() => {
+    if (!walk || !walk.endAt) showWhatsNew();
+    if ('Notification' in window && Notification.permission === 'granted') notify('📯 New orders from HQ', 'The moaning has been dealt with. Open the app for details. Dismissed!', 'update');
+  }, 1200);
+  save('stella.version', APP_VERSION);
+}
+// Updates install themselves: the app always fetches the latest version when online. If one lands
+// while the app is already open, offer a one-tap reload.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    maybeNotify();
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw && nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+          const b = document.createElement('div');
+          b.className = 'banner update-banner';
+          b.innerHTML = '📯 New orders from HQ have arrived. <button>Update now</button>';
+          b.querySelector('button').onclick = () => location.reload();
+          document.querySelector('main').prepend(b);
+        }
+      });
+    });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60000);
+  }).catch(() => {});
+}
 })();
