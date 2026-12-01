@@ -84,8 +84,10 @@ function openHelp(section) {
 }
 // One click handler for buttons that move around the app.
 document.addEventListener('click', ev => {
-  const t = ev.target.closest('[data-tab],[data-go],[data-help],[data-back],[data-go-settings],[data-photo],[data-walk],[data-phf]');
+  const t = ev.target.closest('[data-did],[data-tab],[data-go],[data-help],[data-back],[data-go-settings],[data-photo],[data-walk],[data-route],[data-phf]');
   if (!t || ev.target.closest('button.del, a[target]')) return;
+  if (t.dataset.did) return openLogRoute(t.dataset.did);
+  if (t.dataset.route) return openRoute(t.dataset.route);
   if (t.tagName === 'A') ev.preventDefault();
   if (t.dataset.tab) showTab(t.dataset.tab);
   else if (t.dataset.go) { closeModal(); showTab(t.dataset.go); }
@@ -157,7 +159,24 @@ function mapsLink(route) {
   const url = `https://www.google.com/maps/dir/?api=1&travelmode=walking&origin=${p(route[0])}&destination=${p(route[route.length - 1])}` + (wps ? `&waypoints=${encodeURIComponent(wps)}` : '');
   return `<a href="${url}" target="_blank" rel="noopener">Google Maps ↗</a>`;
 }
-function walkText(w) { return `🦮 <b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${w.source === 'google' ? '<span class="tag">from Google</span>' : ''}`; }
+const routeOf = w => w.routeId && entries[w.routeId]?.type === 'route' ? entries[w.routeId] : null;
+function walkText(w) {
+  const r = routeOf(w);
+  return `🦮 ${r ? `<span class="tag star">⭐ ${esc(r.name)}</span> ` : ''}<b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${w.source === 'google' ? '<span class="tag">from Google</span>' : ''}`;
+}
+// A walk "is" a named walk if it starts and ends near the same places and is about as long.
+function matchRoute(w) {
+  if (!w.route || w.route.length < 2) return null;
+  const a = w.route[0], b = w.route[w.route.length - 1];
+  return list('route').find(r => r.route && r.route.length > 1 &&
+    haversine(r.route[0], a) < 0.2 && haversine(r.route[r.route.length - 1], b) < 0.2 &&
+    Math.abs((r.km || 0) - (w.km || 0)) <= Math.max(0.4, (r.km || 0) * 0.25)) || null;
+}
+function routeStats(r) {
+  const done = list('walk').filter(w => w.routeId === r.id);
+  const usual = done.length ? Math.round(done.reduce((a, w) => a + w.minutes, 0) / done.length) : r.minutes;
+  return { done, usual, last: done[0] };
+}
 
 function render() {
   const weights = list('weight'), walks = list('walk'), meals = list('meal');
@@ -185,7 +204,7 @@ function render() {
   const ring = $('hRing');
   ring.style.strokeDashoffset = 314.16 * (1 - Math.min(eaten / target, 1));
   ring.classList.toggle('over', left < 0);
-  const recent = Object.values(entries).sort((a, b) => b.ts - a.ts).slice(0, 6);
+  const recent = Object.values(entries).filter(e => e.type !== 'route').sort((a, b) => b.ts - a.ts).slice(0, 6);
   $('hRecent').innerHTML = recent.map(e =>
     e.type === 'weight' ? li(e, `⚖️ Weighed <b>${e.kg.toFixed(1)} kg</b>`) :
     e.type === 'walk' ? li(e, walkText(e)) : li(e, `🥣 Ate <b>${e.grams} g</b>`)).join('') || '<li>Nothing yet.</li>';
@@ -193,6 +212,12 @@ function render() {
   // weight
   $('wList').innerHTML = weights.map(w => li(w, `<b>${w.kg.toFixed(1)} kg</b>`)).join('');
   // walks
+  $('routeList').innerHTML = list('route').sort((a, b) => a.name.localeCompare(b.name)).map(r => {
+    const s = routeStats(r);
+    return `<li data-route="${esc(r.id)}" style="cursor:pointer"><span class="what">⭐ <b>${esc(r.name)}</b>
+      <span class="who">${r.km ? r.km.toFixed(1) + ' km · ' : ''}usually ${s.usual} min · ${s.done.length ? `done ${s.done.length}× · last ${agoText(s.last.ts)}` : 'not done yet'}</span></span>
+      <button class="btn sm" data-did="${esc(r.id)}">✓ Done</button></li>`;
+  }).join('') || '<li class="hint">No named walks yet. Tap a walk below and choose ⭐ Name this walk.</li>';
   const phCount = {}; Object.values(photos).forEach(p => { if (p.walkId) phCount[p.walkId] = (phCount[p.walkId] || 0) + 1; });
   $('walkList').innerHTML = walks.map(w => li(w, walkText(w) + (phCount[w.id] ? `<span class="tag">📷 ${phCount[w.id]}</span>` : ''), '<span class="link">›</span>')
     .replace('<li>', `<li data-walk="${esc(w.id)}" style="cursor:pointer">`)).join('') || '<li>No walks yet.</li>';
@@ -266,7 +291,7 @@ function initMap() {
   line = L.polyline([], { color: '#4f7a5a', weight: 5 }).addTo(map);
   dot = L.circleMarker([0, 0], { radius: 8, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 3 });
   setTimeout(() => map.invalidateSize(), 300);
-  if (walk) { line.setLatLngs(walk.pts); if (walk.pts.length) map.setView(walk.pts[walk.pts.length - 1], 16); }
+  if (walk) { line.setLatLngs(walk.pts); if (walk.pts.length) map.setView(walk.pts[walk.pts.length - 1], 16); drawGuide(); }
   else navigator.geolocation?.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16), () => {}, { timeout: 8000 });
 }
 function haversine([a1, o1], [a2, o2]) {
@@ -305,19 +330,36 @@ $('walkPhotoIn').onchange = async ev => {
   const added = await addPhotos(files, here ? { walkId: walk.id, lat: here[0], lng: here[1] } : { walkId: walk.id });
   if (map && here && added[0] && typeof L !== 'undefined') L.marker(here, { icon: photoPin(added[0]) }).addTo(map);
 };
+let guide = null;   // dotted line showing a named walk's route while you walk it
+function drawGuide() {
+  if (guide) { guide.remove(); guide = null; }
+  const r = walk && walk.routeId && entries[walk.routeId];
+  if (!map || !r || !r.route || r.route.length < 2) return;
+  guide = L.polyline(r.route, { color: '#c7793a', weight: 4, dashArray: '6 8', opacity: .9 }).addTo(map);
+  if (!walk.pts.length) map.fitBounds(guide.getBounds(), { padding: [20, 20] });
+}
+function beginWalk(routeId) {
+  if (walk) return toast('A walk is already going');
+  walk = { id: uid(), start: Date.now(), pts: [], km: 0 };
+  if (routeId) walk.routeId = routeId;
+  save('stella.walk', walk);
+  showTab('walks');
+  setTimeout(() => { if (line) line.setLatLngs([]); drawGuide(); }, 150);
+  startTracking();
+  toast(routeId ? `Walking ${entries[routeId].name}. Follow the dotted line` : 'Walk started. Have fun!');
+}
 $('walkBtn').onclick = () => {
-  if (!walk) {
-    walk = { id: uid(), start: Date.now(), pts: [], km: 0 }; save('stella.walk', walk);
-    if (line) line.setLatLngs([]);
-    startTracking(); toast('Walk started. Have fun!');
-    return;
-  }
+  if (!walk) return beginWalk();
   navigator.geolocation.clearWatch(watchId); clearInterval(timer); wakeLock?.release?.(); wakeLock = null;
   const minutes = Math.max(1, Math.round((Date.now() - walk.start) / 60000));
   let route = walk.pts;
   if (route.length > 300) { const step = route.length / 300; route = Array.from({ length: 300 }, (_, i) => route[Math.floor(i * step)]).concat([walk.pts[walk.pts.length - 1]]); }
-  addEntry({ id: walk.id || uid(), type: 'walk', ts: walk.start, minutes, km: +walk.km.toFixed(2), route });
+  const done = { id: walk.id || uid(), type: 'walk', ts: walk.start, minutes, km: +walk.km.toFixed(2), route };
+  const rid = walk.routeId || matchRoute(done)?.id;
+  if (rid) done.routeId = rid;
+  addEntry(done);
   walk = null; save('stella.walk', null);
+  if (guide) { guide.remove(); guide = null; }
   $('walkBtn').textContent = '▶ Start walk'; $('walkBtn').classList.remove('stop');
   $('walkPhoto').classList.add('hidden');
   if (map) map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); });
@@ -406,9 +448,9 @@ function gmRender() {
   const days = +$('gmRange').value;
   const shown = gmWalks.filter(w => !days || w.start >= startOfDay() - (days - 1) * DAY);
   $('gmList').innerHTML = shown.map(w => {
-    const i = gmWalks.indexOf(w), dupe = gmIsDupe(w);
+    const i = gmWalks.indexOf(w), dupe = gmIsDupe(w), named = matchRoute(w);
     return `<li class="${dupe ? 'dupe' : ''}" data-gm="${i}"><input type="checkbox" ${w.pick && !dupe ? 'checked' : ''} ${dupe ? 'disabled' : ''}>
-      <span class="what">🦮 <b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${dupe ? `<span class="tag">${dupe}</span>` : ''}
+      <span class="what">🦮 ${named ? `<span class="tag star">⭐ ${esc(named.name)}</span> ` : ''}<b>${w.minutes} min</b>${w.km ? ` · ${w.km.toFixed(2)} km` : ''}${dupe ? `<span class="tag">${dupe}</span>` : ''}
       <span class="who">${new Date(w.start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtTime(w.start)}–${fmtTime(w.end)}</span></span>${mapsLink(w.route)}</li>`;
   }).join('') || '<li>No walks in this period.</li>';
   $('gmList').querySelectorAll('li[data-gm]').forEach(el => {
@@ -444,7 +486,9 @@ $('gmSave').onclick = () => {
   pick.forEach(w => {
     let route = w.route;
     if (route.length > 300) { const step = route.length / 300; route = Array.from({ length: 300 }, (_, i) => w.route[Math.floor(i * step)]); }
-    addEntry({ id: gmId(w), type: 'walk', ts: w.start, minutes: w.minutes, km: w.km, route, source: 'google' });
+    const e = { id: gmId(w), type: 'walk', ts: w.start, minutes: w.minutes, km: w.km, route, source: 'google' };
+    const named = matchRoute(w); if (named) e.routeId = named.id;
+    addEntry(e);
   });
   toast(`Saved ${pick.length} walk${pick.length === 1 ? '' : 's'} from Google Maps`);
   gmWalks = []; $('gmResults').classList.add('hidden');
@@ -573,13 +617,28 @@ function openWalk(id) {
   const w = entries[id]; if (!w) return;
   const ph = Object.values(photos).filter(p => p.walkId === id).sort((a, b) => a.ts - b.ts);
   const hasRoute = w.route && w.route.length > 1;
+  const r = routeOf(w);
   openModal(`<h2>🦮 ${new Date(w.ts).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
     <p class="hint">${fmtTime(w.ts)} · <b>${w.minutes} min</b>${w.km ? ` · <b>${w.km.toFixed(2)} km</b>` : ''} · ${esc(w.by)}${w.source === 'google' ? ' · from Google Maps' : ''}</p>
+    ${r ? `<button class="btn ghost" data-route="${esc(r.id)}">⭐ ${esc(r.name)} ›</button>`
+        : `<button class="btn" id="wkName">⭐ Name this walk</button>
+           ${list('route').length ? `<select id="wkPick"><option value="">…or it was one of our walks:</option>${list('route').map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>` : ''}`}
     ${hasRoute ? '<div id="wkMap" class="map"></div>' : '<p class="hint">No route map for this walk (it was added by hand).</p>'}
     <h2>Photos from this walk</h2>
     <div class="strip">${ph.map(thumbBtn).join('') || '<p class="hint">None yet.</p>'}</div>
     <div class="row" style="margin-top:8px"><label class="btn">📷 Add photos<input id="wkAdd" type="file" accept="image/*" multiple hidden></label>${hasRoute ? mapsLink(w.route) : ''}</div>`);
   $('wkAdd').onchange = async ev => { const f = [...ev.target.files]; ev.target.value = ''; if (f.length) { await addPhotos(f, { walkId: id }); openWalk(id); } };
+  if ($('wkName')) $('wkName').onclick = () => {
+    const name = (prompt('Name this walk (e.g. "Park loop")') || '').trim();
+    if (!name) return;
+    const route = { id: uid(), type: 'route', name, ts: Date.now(), route: w.route || [], km: w.km || 0, minutes: w.minutes };
+    addEntry(route); addEntry(Object.assign({}, w, { routeId: route.id }));
+    toast(`⭐ Saved "${name}" to Our walks`); openWalk(id);
+  };
+  if ($('wkPick')) $('wkPick').onchange = () => {
+    const rid = $('wkPick').value; if (!rid) return;
+    addEntry(Object.assign({}, w, { routeId: rid })); toast('Labelled'); openWalk(id);
+  };
   if (hasRoute && typeof L !== 'undefined') {
     modalMap = L.map('wkMap', { zoomControl: false, attributionControl: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
@@ -589,6 +648,56 @@ function openWalk(id) {
     ph.filter(p => p.lat != null).forEach(p => L.marker([p.lat, p.lng], { icon: photoPin(p) }).addTo(modalMap).on('click', () => openPhoto(p.id)));
     setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
   }
+}
+
+// ---------- named walks ----------
+function openRoute(id) {
+  const r = entries[id]; if (!r) return;
+  const s = routeStats(r), hasRoute = r.route && r.route.length > 1;
+  const pics = Object.values(photos).filter(p => s.done.some(w => w.id === p.walkId)).sort((a, b) => b.ts - a.ts);
+  openModal(`<input id="rtName" class="name-in" value="${esc(r.name)}" aria-label="Walk name">
+    <p class="hint">${r.km ? `<b>${r.km.toFixed(2)} km</b> · ` : ''}usually <b>${s.usual} min</b> · ${s.done.length ? `done <b>${s.done.length}×</b>, last ${agoText(s.last.ts)}` : 'not done yet'}</p>
+    ${hasRoute ? '<div id="rtMap" class="map"></div>' : ''}
+    <button class="btn big" id="rtDid">✓ We did this walk</button>
+    ${hasRoute ? '<button class="btn ghost big" id="rtGo">▶ Walk it now with GPS</button>' : ''}
+    ${pics.length ? `<h2>Photos from this walk</h2><div class="strip">${pics.map(thumbBtn).join('')}</div>` : ''}
+    ${s.done.length ? `<h2>History</h2><ul class="list">${s.done.slice(0, 10).map(w => `<li data-walk="${esc(w.id)}" style="cursor:pointer"><span class="what"><b>${w.minutes} min</b><span class="who">${fmtDate(w.ts)} · ${fmtTime(w.ts)} · ${esc(w.by)}</span></span>›</li>`).join('')}</ul>` : ''}
+    <div class="row" style="margin-top:8px">${hasRoute ? mapsLink(r.route) : ''}<button class="btn ghost danger" id="rtDel">Remove from Our walks</button></div>`);
+  $('rtName').onchange = () => { const n = $('rtName').value.trim(); if (n) { addEntry(Object.assign({}, r, { name: n })); toast('Renamed'); } };
+  $('rtDid').onclick = () => openLogRoute(id);
+  if ($('rtGo')) $('rtGo').onclick = () => { closeModal(); beginWalk(id); };
+  $('rtDel').onclick = () => {
+    if (!confirm(`Remove "${r.name}" from Our walks? Past walks are kept.`)) return;
+    delete entries[id]; save('stella.entries', entries); if (fb) fb.famRef.collection('entries').doc(id).delete().catch(() => {});
+    closeModal(); render(); toast('Removed');
+  };
+  if (hasRoute && typeof L !== 'undefined') {
+    modalMap = L.map('rtMap', { zoomControl: false, attributionControl: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
+    const ln = L.polyline(r.route, { color: '#4f7a5a', weight: 5 }).addTo(modalMap);
+    L.circleMarker(r.route[0], { radius: 6, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 2 }).addTo(modalMap);
+    modalMap.fitBounds(ln.getBounds(), { padding: [24, 24] });
+    setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
+  }
+}
+function openLogRoute(id) {
+  const r = entries[id]; if (!r) return;
+  const usual = routeStats(r).usual || 30;
+  const start = new Date(Date.now() - usual * 60000);
+  const local = new Date(start.getTime() - start.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  openModal(`<h2>✓ ${esc(r.name)}</h2>
+    <p class="hint">Check the details and tap Save. The route${r.km ? ` and distance (${r.km.toFixed(2)} km)` : ''} are filled in for you.</p>
+    <div class="form-grid">
+      <label>Started at <input id="lgWhen" type="datetime-local" value="${local}"></label>
+      <label>Minutes <input id="lgMin" type="number" min="1" inputmode="numeric" value="${usual}"></label>
+    </div>
+    <button class="btn big" id="lgSave">Save walk</button>`);
+  $('lgSave').onclick = () => {
+    const minutes = parseInt($('lgMin').value, 10), ts = new Date($('lgWhen').value).getTime();
+    if (!(minutes > 0) || !ts) return toast('Check the time and minutes');
+    addEntry({ type: 'walk', ts, minutes, km: r.km || 0, route: r.route || [], routeId: id });
+    closeModal(); toast(`⭐ ${r.name} saved: ${minutes} min`);
+  };
 }
 
 // ---------- food ----------

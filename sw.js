@@ -1,5 +1,5 @@
 // Stella service worker: makes the app installable and usable offline.
-const CACHE = 'stella-v3';
+const CACHE = 'stella-v4';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json',
   'stella.jpg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 

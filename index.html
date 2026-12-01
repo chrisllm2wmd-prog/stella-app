@@ -110,6 +110,11 @@
       <p class="hint">Uses your phone's GPS. Keep the app open with the screen on while you walk; phones pause GPS for web apps when the screen is off.</p>
     </div>
     <div class="card">
+      <h2>⭐ Our walks</h2>
+      <p class="hint">Your named walks. Tap <b>✓ Done</b> to log one you've just done, or tap the name to see it, walk it with GPS, or rename it. To add one, tap any walk in your history and choose <b>Name this walk</b>.</p>
+      <ul id="routeList" class="list"></ul>
+    </div>
+    <div class="card">
       <h2>Or add one manually</h2>
       <div class="row">
         <input id="mMin" type="number" min="1" inputmode="numeric" placeholder="Minutes">
@@ -296,7 +301,24 @@
         </ol>
         <p><b>Important:</b> keep the app open with the screen on while walking (put the phone in your pocket with the screen awake). Phones stop GPS for web apps when the screen turns off. If you forget, use the Google Maps import below to catch up.</p>
         <p><b>Forgot to track?</b> Type the minutes (and km if you know them) under <b>Or add one manually</b>.</p>
-        <p>Tap any walk in <b>Walk history</b> to see its route map, its photos, and a button to open it in Google Maps.</p>
+        <p>Tap any walk in <b>Walk history</b> to see its route map and its photos, open it in Google Maps, or <b>name it</b> so you can pick it again (see "Named walks").</p>
+      </details>
+
+      <details id="help-routes"><summary>⭐ Named walks (doing a walk again)</summary>
+        <p>Give your regular walks a name, like <i>"Park loop"</i> or <i>"Canal to the bridge"</i>, so you can pick them again without tracking.</p>
+        <p><b>Naming a walk</b></p>
+        <ol>
+          <li>Go to <b>Walks</b> and tap any walk in <b>Walk history</b>. It can be tracked, imported from Google Maps, or added by hand.</li>
+          <li>Tap <b>⭐ Name this walk</b> and type a name.</li>
+          <li>It now appears under <b>⭐ Our walks</b>.</li>
+        </ol>
+        <p><b>Doing it again</b></p>
+        <ul>
+          <li><b>Quickest:</b> under Our walks, tap <b>✓ Done</b> next to the walk. Check the minutes and time, then tap <b>Save</b>. The route and distance are filled in for you.</li>
+          <li><b>With GPS:</b> tap the walk's name, then <b>▶ Walk it now</b>. The route shows as a dotted guide line on the map while you track.</li>
+        </ul>
+        <p>Tap a named walk's name to see how often you've done it, rename it, open it in Google Maps, or remove it. Removing a named walk doesn't delete past walks.</p>
+        <p><b>Automatic:</b> when you import from Google Maps or track a walk that starts and ends in the same places as a named walk, with about the same distance, the app labels it with that name.</p>
       </details>
 
       <details id="help-google"><summary>🗺️ Importing walks from Google Maps</summary>
