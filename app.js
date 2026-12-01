@@ -14,6 +14,23 @@ const fmtTime = ts => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digi
 const startOfDay = (ts = Date.now()) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
 const weekStart = ts => { const d = new Date(startOfDay(ts)); const dow = (d.getDay() + 6) % 7; return d.getTime() - dow * DAY; };
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const QUIPS = {
+  weight: ['Weigh-in logged. At ease, recruit.', 'Recorded. The scales have been debriefed.', 'Logged. No snacks were harmed in this weigh-in.'],
+  meal: ['Rations issued. 🥣', 'Chow logged. Inhalation speed: record-breaking.', 'Rations dispatched. She asks about seconds. Request denied.'],
+  walk: ['Squirrels: 0. Stella: 1.', 'Sniffs logged: countless.', 'Outstanding work, soldier.'],
+  bath: ['🛁 Operation Suds complete. Stink neutralised.', '🛁 Bath logged. She will now roll in something immediately.', '🛁 Clean dog secured. Expect sulking for 20 minutes.'],
+  photo: ['Recon photo filed 📷', 'Evidence of cuteness logged 📷', 'Photo classified: Top Adorable 📷'],
+};
+const ORDERS = [
+  'Sniff everything. Trust no squirrel.', 'Nap in the sunbeam until relieved.',
+  'Provide emotional support to any sad human. Then demand a biscuit.', 'Guard the sofa. It is yours now.',
+  'Snoring at 0300 hours is authorised.', 'Report any suspicious postmen immediately. Loudly.',
+  'Sit. Stay. Be adorable. Repeat.', 'Zoomies authorised between 1900 and 1930 hours only.',
+  'Maintain bat-ear surveillance at all times.', 'Lean on the nearest human. That is an order.',
+  'The bath is not a punishment. It is a mission.', 'Stealth farts are classified. Deny everything.',
+  'Hold the line at the kitchen door during dinner.', 'Supervise all sandwich construction from close range.',
+];
 function agoText(ts) { const d = Math.floor((startOfDay() - startOfDay(ts)) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; }
 
 // ---------- state ----------
@@ -27,12 +44,13 @@ let photoFilter = 'all';
 let modalMap = null;
 
 // Known weigh-ins, added once per phone (fixed ids, so phones never duplicate them).
-if (load('stella.seedv', 0) < 2) {
+if (load('stella.seedv', 0) < 3) {
   [['seed-2026-11-25', 10.3, new Date(2026, 10, 25, 9), "Stella's card"],
    ['seed-2026-12-01', 11.3, new Date(2026, 11, 1, 9), 'Family']].forEach(([id, kg, d, by]) => {
     if (!entries[id]) entries[id] = { id, type: 'weight', kg, ts: d.getTime(), by };
   });
-  save('stella.entries', entries); save('stella.seedv', 2);
+  if (!entries['seed-bath-2026-11-27']) entries['seed-bath-2026-11-27'] = { id: 'seed-bath-2026-11-27', type: 'bath', ts: new Date(2026, 10, 27, 18).getTime(), by: 'Family' };
+  save('stella.entries', entries); save('stella.seedv', 3);
 }
 
 const list = type => Object.values(entries).filter(e => e.type === type).sort((a, b) => b.ts - a.ts);
@@ -102,7 +120,7 @@ $('welcomeHide').onclick = () => { save('stella.welcomeHidden', true); render();
 
 // ---------- charts ----------
 const charts = {};
-const chartFont = { family: 'Montserrat, system-ui', size: 11 };
+const chartFont = { family: 'Barlow, system-ui', size: 11 };
 function drawChart(id, config) {
   if (typeof Chart === 'undefined') return;
   if (charts[id]) charts[id].destroy();
@@ -115,10 +133,10 @@ function renderWeightChart() {
   ws.forEach(w => { const k = weekStart(w.ts); (byWeek.get(k) || byWeek.set(k, []).get(k)).push(w.kg); });
   const keys = [...byWeek.keys()].sort((a, b) => a - b).slice(-26);
   const data = keys.map(k => +(byWeek.get(k).reduce((a, b) => a + b, 0) / byWeek.get(k).length).toFixed(2));
-  const datasets = [{ label: 'Weight (kg)', data, borderColor: '#4f7a5a', backgroundColor: 'rgba(79,122,90,.15)',
-    fill: true, tension: .3, pointRadius: 5, pointBackgroundColor: '#4f7a5a' }];
+  const datasets = [{ label: 'Weight (kg)', data, borderColor: '#4b5320', backgroundColor: 'rgba(232,100,27,.15)',
+    fill: true, tension: .3, pointRadius: 5, pointBackgroundColor: '#4b5320' }];
   if (settings.target) datasets.push({ label: 'Target', data: keys.map(() => Number(settings.target)),
-    borderColor: '#c7793a', borderDash: [6, 4], pointRadius: 0, fill: false });
+    borderColor: '#e8641b', borderDash: [6, 4], pointRadius: 0, fill: false });
   drawChart('wChart', { type: 'line', data: { labels: keys.map(k => 'w/c ' + fmtDate(k)), datasets },
     options: { maintainAspectRatio: false, plugins: { legend: { display: !!settings.target, labels: { font: chartFont } } },
       scales: { y: { ticks: { font: chartFont, callback: v => v + ' kg' }, suggestedMin: Math.min(...data, 9) - .5, suggestedMax: Math.max(...data, 11) + .5 },
@@ -142,7 +160,7 @@ function renderWalkChart() {
   const keys = Array.from({ length: 8 }, (_, i) => now - (7 - i) * 7 * DAY);
   const mins = keys.map(k => walks.filter(w => weekStart(w.ts) === k).reduce((a, w) => a + w.minutes, 0));
   drawChart('walkChart', { type: 'bar', data: { labels: keys.map(fmtDate),
-    datasets: [{ label: 'Minutes', data: mins, backgroundColor: keys.map((k, i) => i === 7 ? '#4f7a5a' : '#a4bea0'), borderRadius: 6 }] },
+    datasets: [{ label: 'Minutes', data: mins, backgroundColor: keys.map((k, i) => i === 7 ? '#4b5320' : '#a59f7a'), borderRadius: 6 }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: { y: { beginAtZero: true, ticks: { font: chartFont } }, x: { ticks: { font: chartFont } } } } });
 }
@@ -190,6 +208,10 @@ function render() {
   ['wsInstall', 'wsName', 'wsShare'].forEach((id, i) => $(id).classList.toggle('done', steps[i]));
   $('welcome').classList.toggle('hidden', load('stella.welcomeHidden', false) || steps.every(Boolean));
   $('reminderBanner').classList.toggle('hidden', !overdue);
+  renderStink(); renderChonk();
+  const b = settings.birth ? new Date(settings.birth) : null;
+  if (b) { const m = (new Date().getFullYear() - b.getFullYear()) * 12 + new Date().getMonth() - b.getMonth(); $('idAge').textContent = m < 24 ? `${m} months` : `${Math.floor(m / 12)} years`; }
+  $('orders').textContent = ORDERS[Math.floor(startOfDay() / DAY) % ORDERS.length];
   $('hWeight').textContent = lastW ? lastW.kg.toFixed(1) + ' kg' : '–';
   $('hWeightAgo').textContent = lastW ? agoText(lastW.ts) : 'not weighed yet';
   const wk = walks.filter(w => w.ts >= weekStart(Date.now()));
@@ -207,7 +229,7 @@ function render() {
   const recent = Object.values(entries).filter(e => e.type !== 'route').sort((a, b) => b.ts - a.ts).slice(0, 6);
   $('hRecent').innerHTML = recent.map(e =>
     e.type === 'weight' ? li(e, `⚖️ Weighed <b>${e.kg.toFixed(1)} kg</b>`) :
-    e.type === 'walk' ? li(e, walkText(e)) : li(e, `🥣 Ate <b>${e.grams} g</b>`)).join('') || '<li>Nothing yet.</li>';
+    e.type === 'walk' ? li(e, walkText(e)) : e.type === 'bath' ? li(e, '🛁 <b>Bath</b>: Operation Suds complete') : li(e, `🥣 Ate <b>${e.grams} g</b>`)).join('') || '<li>Nothing yet.</li>';
 
   // weight
   $('wList').innerHTML = weights.map(w => li(w, `<b>${w.kg.toFixed(1)} kg</b>`)).join('');
@@ -247,21 +269,29 @@ $('wAdd').onclick = () => {
   if (!(kg > 1 && kg < 40)) return toast('Enter her weight in kg');
   const d = $('wDate').value ? new Date($('wDate').value + 'T12:00') : new Date();
   const ts = startOfDay(d) === startOfDay() ? Date.now() : d.getTime();
-  addEntry({ type: 'weight', kg, ts }); $('wKg').value = ''; toast('Weight saved');
+  addEntry({ type: 'weight', kg, ts }); $('wKg').value = ''; toast(pick(QUIPS.weight));
 };
-$('wIcs').onclick = () => {
-  const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7));
-  const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+// Calendar file (.ics): works with Google Calendar and Apple Calendar, and gives real phone notifications.
+function downloadIcs(filename, events) {
+  const two = n => String(n).padStart(2, '0');
+  const local = d => `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}T${two(d.getHours())}${two(d.getMinutes())}00`;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
-  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stella app//EN', 'BEGIN:VEVENT',
-    `UID:stella-weigh-${Date.now()}@stella`, `DTSTAMP:${stamp}`, `DTSTART:${ymd}T090000`, 'DURATION:PT10M',
-    'RRULE:FREQ=WEEKLY;BYDAY=SU', 'SUMMARY:Weigh Stella', 'DESCRIPTION:Weekly weigh-in - log it in the Stella app.',
-    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:Weigh Stella', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const clean = s => s.replace(/([,;\\])/g, '\\$1');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Stella app//EN'];
+  events.forEach((e, i) => lines.push('BEGIN:VEVENT', `UID:stella-${Date.now()}-${i}@stella`, `DTSTAMP:${stamp}`,
+    `DTSTART:${local(e.start)}`, 'DURATION:PT10M', ...(e.rrule ? [`RRULE:${e.rrule}`] : []),
+    `SUMMARY:${clean(e.summary)}`, `DESCRIPTION:${clean(e.desc)}`,
+    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${clean(e.summary)}`, 'END:VALARM', 'END:VEVENT'));
+  lines.push('END:VCALENDAR');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
-  a.download = 'weigh-stella.ics'; a.click();
+  a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  a.download = filename; a.click();
   toast('Open the file to add it to your calendar');
+}
+$('wIcs').onclick = () => {
+  const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0);
+  downloadIcs('weigh-in-parade.ics', [{ start: d, rrule: 'FREQ=WEEKLY;BYDAY=SU', summary: '⚖️ Weigh-in parade: Stella',
+    desc: 'Report to the scales, recruit. Log it in the Stella app.' }]);
 };
 $('wNotif').onclick = async () => {
   if (!('Notification' in window)) return toast('Install the app to the home screen first');
@@ -269,15 +299,118 @@ $('wNotif').onclick = async () => {
   toast(p === 'granted' ? "You'll get a nudge when she's due" : 'Notifications not allowed');
   maybeNotify();
 };
+async function notify(title, body, tag) {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  const opts = { body, icon: 'icon-192.png', tag };
+  reg ? reg.showNotification(title, opts) : new Notification(title, opts);
+}
 async function maybeNotify() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  // Weekly stink report: one notification each time the stink level goes up.
+  const s = stinkInfo();
+  if (s) {
+    const seen = load('stella.stinkSeen', {});
+    if (seen.bath !== s.bath.id || s.lvl > seen.lvl) {
+      save('stella.stinkSeen', { bath: s.bath.id, lvl: s.lvl });
+      if (s.lvl > 0) notify(`🪰 Stink report: ${s.name}`, s.quip, 'stink');
+    }
+  }
   const lastW = list('weight')[0];
   if (lastW && Date.now() - lastW.ts <= 7 * DAY) return;
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
   if (load('stella.notified', 0) > Date.now() - DAY) return;
   save('stella.notified', Date.now());
-  const reg = await navigator.serviceWorker?.getRegistration();
-  const opts = { body: "It's been a week. Pop her on the scales!", icon: 'icon-192.png', tag: 'weigh' };
-  reg ? reg.showNotification('Weigh Stella ⚖️', opts) : new Notification('Weigh Stella ⚖️', opts);
+  notify('⚖️ Weigh-in parade!', "It's been a week. Recruit to the scales!", 'weigh');
+}
+
+// ---------- bath time & stink-o-meter ----------
+const STINK = [
+  { name: 'Minty fresh', color: '#4f7d1f', flies: 0, quip: 'Smells like shampoo and victory. Cleared for sofa deployment and maximum cuddles.' },
+  { name: 'Eau de dog', color: '#8a8a12', flies: 1, quip: 'A faint whiff detected downwind. Still rated cuddle-safe. One fly is investigating.' },
+  { name: 'Field funk', color: '#b97c0c', flies: 3, quip: 'The flies have started enlisting. Sofa privileges under review.' },
+  { name: 'Tactical stench', color: '#d9550f', flies: 6, quip: 'The flies have formed a squadron. Gas masks advised for close-range cuddles.' },
+  { name: '☣️ Biohazard', color: '#a3260c', flies: 10, quip: 'BATH DAY. The neighbours have filed complaints. Deploy Operation Suds immediately.' },
+  { name: '💀 Code brown', color: '#6b1606', flies: 15, quip: 'Bath overdue! The flies have unionised and are demanding dental. Evacuate the sofa.' },
+];
+function stinkInfo() {
+  const bath = list('bath')[0]; if (!bath) return null;
+  const days = Math.max(0, Math.round((startOfDay() - startOfDay(bath.ts)) / DAY));
+  const lvl = days >= 35 ? 5 : Math.min(4, Math.floor(days / 7));
+  return Object.assign({ bath, days, lvl, pct: Math.min(100, days / 28 * 100) }, STINK[lvl]);
+}
+function flyHtml(n, cls = 'fly') {
+  // Positions and timings are fixed per fly so they don't jump around on every render.
+  return Array.from({ length: n }, (_, i) => {
+    const x = (i * 37 + 11) % 88 + 3, y = (i * 53 + 7) % 70 + 5, d = 2.2 + (i * 0.7) % 2.5, delay = -(i * 0.45);
+    return `<span class="${cls}" style="left:${x}%;top:${y}%;--d:${d}s;--delay:${delay}s">${cls === 'fly' ? '' : '〰️'}</span>`;
+  }).join('');
+}
+function renderStink() {
+  const s = stinkInfo();
+  if (!s) {
+    $('stinkName').textContent = 'UNKNOWN'; $('stinkName').style.color = ''; $('stinkDays').textContent = 'No baths logged yet.';
+    $('stinkQuip').textContent = 'Log her next bath to arm the Stink-o-Meter.'; $('stinkFill').style.width = '100%';
+    $('stinkFlies').innerHTML = $('avatarFlies').innerHTML = ''; $('stinkFlies').dataset.n = $('avatarFlies').dataset.l = ''; return;
+  }
+  $('stinkName').textContent = s.name.toUpperCase(); $('stinkName').style.color = s.color;
+  const due = s.bath.ts + 28 * DAY, left = Math.round((startOfDay(due) - startOfDay()) / DAY);
+  $('stinkDays').textContent = `Day ${s.days} since last bath · ` + (left > 0 ? `next bath due ${fmtDate(due)} (${left} days)` : left === 0 ? 'bath due TODAY' : `bath overdue by ${-left} day${left === -1 ? '' : 's'}`);
+  $('stinkQuip').textContent = s.quip;
+  $('stinkFill').style.width = (100 - s.pct) + '%';
+  if ($('stinkFlies').dataset.n !== String(s.flies)) { $('stinkFlies').innerHTML = flyHtml(s.flies); $('stinkFlies').dataset.n = s.flies; }
+  if ($('avatarFlies').dataset.l !== String(s.lvl)) {
+    $('avatarFlies').innerHTML = flyHtml(Math.max(0, s.lvl - 1)) + (s.lvl >= 2 ? flyHtml(Math.min(3, s.lvl - 1), 'whiff') : '');
+    $('avatarFlies').dataset.l = s.lvl;
+  }
+}
+$('bathBtn').onclick = () => {
+  if (!confirm('Confirm: Stella has been bathed today? 🛁')) return;
+  addEntry({ type: 'bath', ts: Date.now() }); toast(pick(QUIPS.bath));
+};
+$('stinkIcs').onclick = () => {
+  const s = stinkInfo(); if (!s) return toast('Log a bath first');
+  downloadIcs('stink-reports.ics', [1, 2, 3, 4].map(w => {
+    const d = new Date(s.bath.ts + w * 7 * DAY); d.setHours(18, 0, 0, 0);
+    return { start: d, summary: `🪰 Stink report: ${STINK[w].name} (week ${w})`, desc: STINK[w].quip };
+  }));
+};
+function openBathLog() {
+  const baths = list('bath');
+  openModal(`<h2>🧾 Bath log</h2>
+    <ul class="list">${baths.map(b => li(b, `🛁 <b>${new Date(b.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</b>`)).join('') || '<li>No baths logged.</li>'}</ul>
+    <label>Bathed on a different day? <input id="bathDate" type="date"></label>
+    <button class="btn" id="bathPast">Log that bath</button>`);
+  $('modalBody').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { delEntry(b.dataset.del); openBathLog(); });
+  $('bathPast').onclick = () => {
+    const v = $('bathDate').value; if (!v) return toast('Pick the date first');
+    addEntry({ type: 'bath', ts: new Date(v + 'T18:00').getTime() }); toast(pick(QUIPS.bath)); openBathLog();
+  };
+}
+$('bathHist').onclick = openBathLog;
+
+// ---------- chonk alerts ----------
+function chonkInfo() {
+  const ws = list('weight'); if (!ws.length) return null;
+  const latest = ws[0], target = parseFloat(settings.target);
+  const ref = ws.find(w => latest.ts - w.ts >= 3 * DAY && latest.ts - w.ts <= 35 * DAY);
+  const gain = ref ? latest.kg - ref.kg : 0, days = ref ? Math.round((latest.ts - ref.ts) / DAY) : 0;
+  if (ref && gain >= 0.8) return { lvl: 3, title: '🚨 CHONK ALERT: DEFCON 1',
+    text: `Recruit has gained <b>${gain.toFixed(1)} kg in ${days} days</b>. Either the scales have defected to the enemy, or someone is running a black-market biscuit operation. Rations are now under military supervision.`,
+    serious: 'Real talk: re-weigh her in a few days. If the gain is real, give the vet a ring.' };
+  if (ref && gain >= 0.4) return { lvl: 2, title: '⚠️ CHONK WATCH',
+    text: `Up <b>${gain.toFixed(1)} kg in ${days} days</b>. Suspected treat smuggling. Interrogations begin at dawn. Extra patrols ordered.`,
+    serious: 'Check the rations and keep treats small.' };
+  if (target > 0 && latest.kg > target * 1.05) return { lvl: 1, title: '🍩 OVER REGULATION WEIGHT',
+    text: `<b>${(latest.kg - target).toFixed(1)} kg</b> over her ${target} kg target. The uniform is getting snug. Rations are set for her target weight.`, serious: '' };
+  if (ref && gain <= -0.5 && days <= 14) return { lvl: 1, title: '📉 RAPID WEIGHT LOSS',
+    text: `Down <b>${(-gain).toFixed(1)} kg in ${days} days</b>.`, serious: "Not a joke: make sure she's eating her rations, and call the vet if it keeps dropping." };
+  return null;
+}
+function renderChonk() {
+  const c = chonkInfo(), html = c ? `<h3>${c.title}</h3><p>${c.text}</p>${c.serious ? `<p class="serious">${c.serious}</p>` : ''}` : '';
+  ['chonkBanner', 'chonkWeight'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.className = c ? 'chonk lvl' + c.lvl : 'chonk hidden'; el.innerHTML = html;
+  });
 }
 
 // ---------- walks / GPS ----------
@@ -288,8 +421,8 @@ function initMap() {
   if (map || typeof L === 'undefined') { map && map.invalidateSize(); return; }
   map = L.map('map', { zoomControl: false }).setView([51.5, -0.12], 15);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-  line = L.polyline([], { color: '#4f7a5a', weight: 5 }).addTo(map);
-  dot = L.circleMarker([0, 0], { radius: 8, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 3 });
+  line = L.polyline([], { color: '#4b5320', weight: 5 }).addTo(map);
+  dot = L.circleMarker([0, 0], { radius: 8, color: '#fff', fillColor: '#4b5320', fillOpacity: 1, weight: 3 });
   setTimeout(() => map.invalidateSize(), 300);
   if (walk) { line.setLatLngs(walk.pts); if (walk.pts.length) map.setView(walk.pts[walk.pts.length - 1], 16); drawGuide(); }
   else navigator.geolocation?.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16), () => {}, { timeout: 8000 });
@@ -320,7 +453,7 @@ async function startTracking() {
   watchId = navigator.geolocation.watchPosition(onPos, err => toast('GPS: ' + err.message), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   timer = setInterval(tick, 1000); tick();
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
-  $('walkBtn').textContent = '■ Finish walk'; $('walkBtn').classList.add('stop');
+  $('walkBtn').textContent = '■ End patrol'; $('walkBtn').classList.add('stop');
   $('walkPhoto').classList.remove('hidden');
 }
 $('walkPhotoIn').onchange = async ev => {
@@ -335,7 +468,7 @@ function drawGuide() {
   if (guide) { guide.remove(); guide = null; }
   const r = walk && walk.routeId && entries[walk.routeId];
   if (!map || !r || !r.route || r.route.length < 2) return;
-  guide = L.polyline(r.route, { color: '#c7793a', weight: 4, dashArray: '6 8', opacity: .9 }).addTo(map);
+  guide = L.polyline(r.route, { color: '#e8641b', weight: 4, dashArray: '6 8', opacity: .9 }).addTo(map);
   if (!walk.pts.length) map.fitBounds(guide.getBounds(), { padding: [20, 20] });
 }
 function beginWalk(routeId) {
@@ -346,7 +479,7 @@ function beginWalk(routeId) {
   showTab('walks');
   setTimeout(() => { if (line) line.setLatLngs([]); drawGuide(); }, 150);
   startTracking();
-  toast(routeId ? `Walking ${entries[routeId].name}. Follow the dotted line` : 'Walk started. Have fun!');
+  toast(routeId ? `Patrolling ${entries[routeId].name}. Follow the dotted line` : 'Patrol started. Move out!');
 }
 $('walkBtn').onclick = () => {
   if (!walk) return beginWalk();
@@ -360,11 +493,11 @@ $('walkBtn').onclick = () => {
   addEntry(done);
   walk = null; save('stella.walk', null);
   if (guide) { guide.remove(); guide = null; }
-  $('walkBtn').textContent = '▶ Start walk'; $('walkBtn').classList.remove('stop');
+  $('walkBtn').textContent = '▶ Start patrol'; $('walkBtn').classList.remove('stop');
   $('walkPhoto').classList.add('hidden');
   if (map) map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); });
   $('liveTime').textContent = '00:00'; $('liveKm').textContent = '0.00';
-  toast(`Walk saved: ${minutes} min`);
+  toast(`Patrol complete: ${minutes} min. ${pick(QUIPS.walk)}`);
 };
 document.addEventListener('visibilitychange', async () => {
   if (walk && document.visibilityState === 'visible' && !wakeLock) { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
@@ -373,7 +506,7 @@ $('mAdd').onclick = () => {
   const minutes = parseInt($('mMin').value, 10);
   if (!(minutes > 0)) return toast('Enter the minutes walked');
   addEntry({ type: 'walk', ts: Date.now(), minutes, km: parseFloat($('mKm').value) || 0 });
-  $('mMin').value = $('mKm').value = ''; toast('Walk saved');
+  $('mMin').value = $('mKm').value = ''; toast('Patrol logged. ' + pick(QUIPS.walk));
 };
 
 // ---------- Google Maps Timeline import ----------
@@ -539,7 +672,7 @@ async function addPhotos(files, extra = {}) {
       added.push(meta);
     } catch (e) { toast("Couldn't add one photo"); }
   }
-  if (added.length) { toast(added.length === 1 ? 'Photo added 📷' : `${added.length} photos added 📷`); renderPhotos(); render(); }
+  if (added.length) { toast(added.length === 1 ? pick(QUIPS.photo) : `${added.length} recon photos filed 📷`); renderPhotos(); render(); }
   return added;
 }
 function updatePhoto(id, patch) {
@@ -642,8 +775,8 @@ function openWalk(id) {
   if (hasRoute && typeof L !== 'undefined') {
     modalMap = L.map('wkMap', { zoomControl: false, attributionControl: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
-    const ln = L.polyline(w.route, { color: '#4f7a5a', weight: 5 }).addTo(modalMap);
-    L.circleMarker(w.route[0], { radius: 6, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 2 }).addTo(modalMap);
+    const ln = L.polyline(w.route, { color: '#4b5320', weight: 5 }).addTo(modalMap);
+    L.circleMarker(w.route[0], { radius: 6, color: '#fff', fillColor: '#4b5320', fillOpacity: 1, weight: 2 }).addTo(modalMap);
     modalMap.fitBounds(ln.getBounds(), { padding: [24, 24] });
     ph.filter(p => p.lat != null).forEach(p => L.marker([p.lat, p.lng], { icon: photoPin(p) }).addTo(modalMap).on('click', () => openPhoto(p.id)));
     setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
@@ -674,8 +807,8 @@ function openRoute(id) {
   if (hasRoute && typeof L !== 'undefined') {
     modalMap = L.map('rtMap', { zoomControl: false, attributionControl: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
-    const ln = L.polyline(r.route, { color: '#4f7a5a', weight: 5 }).addTo(modalMap);
-    L.circleMarker(r.route[0], { radius: 6, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 2 }).addTo(modalMap);
+    const ln = L.polyline(r.route, { color: '#4b5320', weight: 5 }).addTo(modalMap);
+    L.circleMarker(r.route[0], { radius: 6, color: '#fff', fillColor: '#4b5320', fillOpacity: 1, weight: 2 }).addTo(modalMap);
     modalMap.fitBounds(ln.getBounds(), { padding: [24, 24] });
     setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
   }
@@ -704,9 +837,9 @@ function openLogRoute(id) {
 $('fAdd').onclick = () => {
   const grams = parseInt($('fLog').value, 10);
   if (!(grams > 0)) return toast('Enter grams');
-  addEntry({ type: 'meal', ts: Date.now(), grams }); $('fLog').value = ''; toast('Meal saved');
+  addEntry({ type: 'meal', ts: Date.now(), grams }); $('fLog').value = ''; toast(pick(QUIPS.meal));
 };
-$('fMealBtn').onclick = () => { addEntry({ type: 'meal', ts: Date.now(), grams: Math.round(foodPlan().perMeal) }); toast('Meal saved'); };
+$('fMealBtn').onclick = () => { addEntry({ type: 'meal', ts: Date.now(), grams: Math.round(foodPlan().perMeal) }); toast(pick(QUIPS.meal)); };
 
 // ---------- settings ----------
 function fillSettings() {

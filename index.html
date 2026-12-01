@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#4f7a5a">
+<meta name="theme-color" content="#2e3419">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Stella">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Black+Ops+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -21,6 +21,7 @@
   <img src="stella.jpg" alt="Stella" class="avatar">
   <div>
     <h1>STELLA</h1>
+    <div class="title">Inter"Stella" Supernova · ESD</div>
     <div id="syncStatus" class="sync">On this phone only</div>
   </div>
   <button class="help-btn" data-help="start" aria-label="Help">?</button>
@@ -34,13 +35,41 @@
       <p class="hint">Three quick steps on each phone:</p>
       <ol class="steps">
         <li id="wsInstall"><b>Put the app on your home screen</b><span>So it opens like a normal app. <a href="#" data-help="install">Show me how</a></span></li>
-        <li id="wsName"><b>Type your name</b><span>So the family can see who logged what. <a href="#" data-go-settings>Go to Setup</a></span></li>
+        <li id="wsName"><b>Type your name</b><span>So the family can see who logged what. <a href="#" data-go-settings>Go to HQ</a></span></li>
         <li id="wsShare"><b>Join the family</b><span>Open the setup link someone sent you, or set up sharing if you're first. <a href="#" data-help="sharing">Show me how</a></span></li>
       </ol>
       <button class="btn ghost" id="welcomeHide">Hide this</button>
     </div>
+    <div id="chonkBanner" class="chonk hidden"></div>
     <div id="reminderBanner" class="banner hidden">
-      ⚖️ Time for Stella's weekly weigh-in! <button data-go="weight">Weigh now</button>
+      ⚖️ Weigh-in parade is overdue! Recruit to the scales. <button data-go="weight">Weigh now</button>
+    </div>
+    <div class="card idcard">
+      <div class="id-top"><span>K9 Service Record</span><span>ESD-0001</span></div>
+      <div class="id-body">
+        <div class="id-photo"><img src="stella.jpg" alt="Stella"><div id="avatarFlies" class="flies"></div></div>
+        <div class="id-info">
+          <b class="id-name">Inter"Stella" Supernova</b>
+          <div class="id-row"><span>Call sign</span>Stella</div>
+          <div class="id-row"><span>Rank</span>Emotional Support Dog, 1st Class</div>
+          <div class="id-row"><span>Breed</span>French Bulldog</div>
+          <div class="id-row"><span>Age</span><i id="idAge"></i></div>
+        </div>
+      </div>
+      <p class="orders"><b>Orders of the day:</b> <span id="orders"></span></p>
+    </div>
+    <div class="card stink">
+      <h2>🛁 Stink-o-Meter</h2>
+      <div class="flies" id="stinkFlies"></div>
+      <div class="meter"><div class="meter-fill" id="stinkFill"></div></div>
+      <div class="meter-ticks"><span>Fresh</span><span>Whiffy</span><span>Funky</span><span>Ripe</span><span>☣️</span></div>
+      <div class="stink-level"><b id="stinkName">–</b><span id="stinkDays"></span></div>
+      <p id="stinkQuip" class="quip"></p>
+      <button class="btn big" id="bathBtn">🛁 Log a bath (Operation Suds)</button>
+      <div class="row">
+        <button class="btn ghost" id="stinkIcs">📅 Stink reports to calendar</button>
+        <button class="btn ghost" id="bathHist">🧾 Bath log</button>
+      </div>
     </div>
     <div class="card hero">
       <div class="stat-grid">
@@ -49,28 +78,29 @@
       </div>
     </div>
     <div class="card">
-      <h2>Food today</h2>
+      <h2>Rations today</h2>
       <div class="ring-row">
         <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="50" class="ring-bg"/><circle cx="60" cy="60" r="50" class="ring-fg" id="hRing"/></svg>
         <div class="ring-text"><b id="hFoodEaten">0 g</b><span>of <span id="hFoodTarget">–</span> g</span><small id="hFoodLeft"></small></div>
       </div>
-      <button class="btn" data-go="food">Log a meal</button>
+      <button class="btn" data-go="food">Issue rations</button>
     </div>
     <div class="card">
-      <h2>Latest photos <button class="link" data-go="photos">See all →</button></h2>
+      <h2>Latest recon <button class="link" data-go="photos">See all →</button></h2>
       <div id="hPhotos" class="strip"></div>
     </div>
     <div class="card">
-      <h2>Recent activity</h2>
+      <h2>Mission log</h2>
       <ul id="hRecent" class="list"></ul>
     </div>
   </section>
 
   <!-- WEIGHT -->
   <section id="tab-weight" class="tab">
-    <button class="help-link" data-help="weight">ⓘ How the weight tab works</button>
+    <button class="help-link" data-help="weight">ⓘ How weigh-ins work</button>
+    <div id="chonkWeight" class="chonk hidden"></div>
     <div class="card">
-      <h2>Add weigh-in</h2>
+      <h2>Report for weigh-in</h2>
       <div class="row">
         <input id="wKg" type="number" step="0.1" min="1" max="40" inputmode="decimal" placeholder="10.3">
         <span class="unit">kg</span>
@@ -79,15 +109,16 @@
       </div>
     </div>
     <div class="card">
-      <h2>Weekly weight</h2>
+      <h2>Weekly chonk report</h2>
       <div class="chart-box"><canvas id="wChart"></canvas></div>
       <p class="hint" id="wTrend"></p>
     </div>
     <div class="card">
       <h2>Reminders</h2>
-      <p class="hint">Get a weekly "Weigh Stella" reminder on your phone. It adds a repeating event (Sundays, 9am) to your phone's calendar, which works on Android and iPhone.</p>
+      <p class="hint">Get a weekly "Weigh-in parade" reminder on your phone. It adds a repeating event (Sundays, 9am) to your phone's calendar, which works on Android and iPhone.</p>
       <button class="btn" id="wIcs">📅 Add weekly reminder to calendar</button>
       <button class="btn ghost" id="wNotif">🔔 Allow app notifications</button>
+      <p class="hint">App notifications also bring you the weekly 🪰 stink report, sent when you open the app.</p>
     </div>
     <div class="card">
       <h2>History</h2>
@@ -97,16 +128,16 @@
 
   <!-- WALKS -->
   <section id="tab-walks" class="tab">
-    <button class="help-link" data-help="walks">ⓘ How walks work</button>
+    <button class="help-link" data-help="walks">ⓘ How patrols work</button>
     <div class="card">
-      <h2>Track a walk</h2>
+      <h2>Track a patrol</h2>
       <div id="map" class="map"></div>
       <div class="live">
         <div><b id="liveTime">00:00</b><span>time</span></div>
         <div><b id="liveKm">0.00</b><span>km</span></div>
       </div>
       <label id="walkPhoto" class="btn ghost big hidden">📷 Take a photo on this walk<input id="walkPhotoIn" type="file" accept="image/*" capture="environment" hidden></label>
-      <button class="btn big" id="walkBtn">▶ Start walk</button>
+      <button class="btn big" id="walkBtn">▶ Start patrol</button>
       <p class="hint">Uses your phone's GPS. Keep the app open with the screen on while you walk; phones pause GPS for web apps when the screen is off.</p>
     </div>
     <div class="card">
@@ -156,8 +187,8 @@
       <div class="chart-box"><canvas id="walkChart"></canvas></div>
     </div>
     <div class="card">
-      <h2>Walk history</h2>
-      <p class="hint">Tap a walk to see its map and photos.</p>
+      <h2>Patrol log</h2>
+      <p class="hint">Tap a patrol to see its map and photos.</p>
       <ul id="walkList" class="list"></ul>
     </div>
   </section>
@@ -165,9 +196,9 @@
   <!-- FOOD -->
   <!-- PHOTOS -->
   <section id="tab-photos" class="tab">
-    <button class="help-link" data-help="photos">ⓘ How photos work</button>
+    <button class="help-link" data-help="photos">ⓘ How recon photos work</button>
     <div class="card">
-      <h2>Stella's photos</h2>
+      <h2>Recon photos</h2>
       <div class="row">
         <label class="btn">📷 Take photo<input id="phCam" type="file" accept="image/*" capture="environment" hidden></label>
         <label class="btn ghost">🖼️ Add from gallery<input id="phPick" type="file" accept="image/*" multiple hidden></label>
@@ -183,15 +214,15 @@
 
   <!-- FOOD -->
   <section id="tab-food" class="tab">
-    <button class="help-link" data-help="food">ⓘ How the food is worked out</button>
+    <button class="help-link" data-help="food">ⓘ How rations are worked out</button>
     <div class="card">
-      <h2>Daily food</h2>
+      <h2>Daily rations</h2>
       <div class="food-big"><b id="fGrams">–</b><span>grams per day</span></div>
       <div class="meals" id="fMeals"></div>
       <div class="calc" id="fCalc"></div>
     </div>
     <div class="card">
-      <h2>Log a meal</h2>
+      <h2>Issue rations</h2>
       <div class="row">
         <input id="fLog" type="number" min="1" inputmode="numeric" placeholder="grams">
         <button class="btn" id="fAdd">Save</button>
@@ -200,7 +231,7 @@
       <ul id="fList" class="list"></ul>
     </div>
     <div class="card">
-      <h2>Her food</h2>
+      <h2>Her rations</h2>
       <label>Calories in her food (kcal per 100 g, printed on the bag)
         <input id="sKcal" type="number" min="50" max="700" inputmode="numeric"></label>
       <label>Meals per day <input id="sMeals" type="number" min="1" max="6" inputmode="numeric"></label>
@@ -212,7 +243,7 @@
           <option value="1.8">Intact adult, not spayed (×1.8)</option>
           <option value="2.0">Very active (×2.0)</option>
         </select></label>
-      <p class="hint">French bulldogs put weight on easily. If her weekly graph keeps going up, drop one step. Always check with your vet.</p>
+      <p class="hint">French bulldogs are professional snack hunters and put weight on easily. If her weekly graph keeps going up, drop one step. Always check with your vet.</p>
     </div>
   </section>
 
@@ -220,7 +251,7 @@
   <section id="tab-settings" class="tab">
     <button class="help-link" data-help="start">ⓘ Full help guide</button>
     <div class="card">
-      <h2>Who's using this phone?</h2>
+      <h2>Identify yourself, soldier</h2>
       <input id="sName" placeholder="Your name (e.g. Dad)">
       <p class="hint">Shown next to each entry so everyone sees who walked or fed her.</p>
     </div>
@@ -253,16 +284,16 @@
   <section id="tab-help" class="tab help">
     <button class="btn ghost" data-back>← Back</button>
     <div class="card">
-      <h2>❓ How to use Stella's app</h2>
+      <h2>❓ Field manual</h2>
       <p class="hint">Tap a topic to open it.</p>
 
       <details id="help-start"><summary>👋 Getting started</summary>
         <ol>
           <li><b>Put the app on your home screen</b> (see "Installing on your phone" below).</li>
-          <li>Go to <b>⚙️ Setup</b> and type your name. Everything you log is labelled with it.</li>
+          <li>Go to <b>⚙️ HQ</b> and type your name. Everything you log is labelled with it.</li>
           <li><b>Join the family:</b> open the setup link someone sent you (WhatsApp, text, etc.). The top of the app then says <i>"Shared with family"</i>. If you're the first person, see "Family sharing" below.</li>
         </ol>
-        <p>The app has five tabs along the bottom: <b>Home</b> (today at a glance), <b>Weight</b>, <b>Walks</b>, <b>Photos</b> and <b>Food</b>, plus <b>Setup</b>. The <b>?</b> at the top right always brings you back here.</p>
+        <p>The app has five tabs along the bottom: <b>Base</b> (today at a glance), <b>Weigh-in</b>, <b>Patrols</b>, <b>Recon</b> and <b>Rations</b>, plus <b>HQ</b>. The <b>?</b> at the top right always brings you back here.</p>
       </details>
 
       <details id="help-install"><summary>📲 Installing on your phone</summary>
@@ -277,38 +308,67 @@
         <ol>
           <li>Weigh her once a week, ideally the same day and time (e.g. Sunday morning before breakfast).</li>
           <li><b>Easy way with bathroom scales:</b> weigh yourself, then weigh yourself holding Stella. The difference is her weight.</li>
-          <li>Go to <b>Weight</b>, type the kg (e.g. <i>10.4</i>) and tap <b>Save</b>. To log an older weigh-in, change the date first.</li>
+          <li>Go to <b>Weigh-in</b>, type the kg (e.g. <i>10.4</i>) and tap <b>Save</b>. To log an older weigh-in, change the date first.</li>
         </ol>
-        <p>The graph shows one point per week (the average if she was weighed more than once). Set a <b>target weight</b> in Setup and it appears as an orange dashed line.</p>
-        <p>When she hasn't been weighed for 7 days, an orange reminder appears on Home.</p>
+        <p>The graph shows one point per week (the average if she was weighed more than once). Set a <b>target weight</b> in HQ and it appears as an orange dashed line.</p>
+        <p>When she hasn't been weighed for 7 days, an orange reminder appears on Base.</p>
       </details>
 
       <details id="help-reminders"><summary>🔔 Weekly weigh-in reminder</summary>
         <ol>
-          <li>Go to <b>Weight</b> and tap <b>Add weekly reminder to calendar</b>.</li>
+          <li>Go to <b>Weigh-in</b> and tap <b>Add weekly reminder to calendar</b>.</li>
           <li>A small file downloads. Tap it (or open it from your notifications or downloads).</li>
           <li>Your calendar app opens. Tap <b>Add</b> or <b>Save</b>.</li>
         </ol>
         <p>You'll get a phone notification every Sunday at 9am. Each person who wants the reminder does this on their own phone. To change the day or time, edit the event in your calendar.</p>
       </details>
 
+      <details id="help-bath"><summary>🛁 Bath time & the Stink-o-Meter</summary>
+        <p>Stella gets a bath about once a month. The <b>Stink-o-Meter</b> on <b>Base</b> fills up over 4 weeks after each bath:</p>
+        <ul>
+          <li><b>Week 0, Minty fresh:</b> no flies.</li>
+          <li><b>Week 1, Eau de dog:</b> one curious fly.</li>
+          <li><b>Week 2, Field funk:</b> flies start enlisting, and stink lines appear on her ID photo.</li>
+          <li><b>Week 3, Tactical stench:</b> a full fly squadron.</li>
+          <li><b>Week 4, ☣️ Biohazard:</b> bath day!</li>
+          <li><b>Week 5+, 💀 Code brown:</b> overdue. The flies have unionised.</li>
+        </ul>
+        <p><b>After a bath:</b> tap <b>🛁 Log a bath (Operation Suds)</b>. The meter resets and the flies leave. Forgot to log one? Tap <b>🧾 Bath log</b> and pick the date.</p>
+        <p><b>Weekly stink reports:</b></p>
+        <ul>
+          <li><b>In the app:</b> tap <b>🔔 Allow app notifications</b> (on the Weigh-in tab) and you'll get a stink report each week when you open the app.</li>
+          <li><b>In your calendar (works even if you don't open the app):</b> tap <b>📅 Stink reports to calendar</b> after each bath. It adds the 4 weekly reports for that month. If she gets a bath early, just delete the old ones from your calendar.</li>
+        </ul>
+      </details>
+
+      <details id="help-chonk"><summary>🍩 Chonk alerts</summary>
+        <p>The app watches her weigh-ins and raises the alarm, with a straight-talking note underneath:</p>
+        <ul>
+          <li><b>⚠️ Chonk watch:</b> up 0.4 kg or more since a weigh-in 3 to 35 days earlier.</li>
+          <li><b>🚨 Chonk alert, DEFCON 1:</b> up 0.8 kg or more. Re-weigh her to rule out a scales mistake; if it's real, ring the vet.</li>
+          <li><b>🍩 Over regulation weight:</b> more than 5% over the target weight set in <b>HQ</b>.</li>
+          <li><b>📉 Rapid weight loss:</b> down 0.5 kg or more in 2 weeks. Not a joke one; keep an eye on her eating.</li>
+        </ul>
+        <p>The alert appears on <b>Base</b> and the <b>Weigh-in</b> tab, and goes away once her weight settles.</p>
+      </details>
+
       <details id="help-walks"><summary>🦮 Tracking walks</summary>
         <ol>
-          <li>Go to <b>Walks</b> and tap <b>▶ Start walk</b>. Allow location when asked.</li>
+          <li>Go to <b>Patrols</b> and tap <b>▶ Start patrol</b>. Allow location when asked.</li>
           <li>Your route draws on the map as you walk, with the time and distance underneath.</li>
           <li>Tap <b>📷 Take a photo on this walk</b> any time. The photo is pinned to the spot on the map.</li>
-          <li>Tap <b>■ Finish walk</b> when you're home.</li>
+          <li>Tap <b>■ End patrol</b> when you're home.</li>
         </ol>
         <p><b>Important:</b> keep the app open with the screen on while walking (put the phone in your pocket with the screen awake). Phones stop GPS for web apps when the screen turns off. If you forget, use the Google Maps import below to catch up.</p>
         <p><b>Forgot to track?</b> Type the minutes (and km if you know them) under <b>Or add one manually</b>.</p>
-        <p>Tap any walk in <b>Walk history</b> to see its route map and its photos, open it in Google Maps, or <b>name it</b> so you can pick it again (see "Named walks").</p>
+        <p>Tap any walk in <b>Patrol log</b> to see its route map and its photos, open it in Google Maps, or <b>name it</b> so you can pick it again (see "Named walks").</p>
       </details>
 
       <details id="help-routes"><summary>⭐ Named walks (doing a walk again)</summary>
         <p>Give your regular walks a name, like <i>"Park loop"</i> or <i>"Canal to the bridge"</i>, so you can pick them again without tracking.</p>
         <p><b>Naming a walk</b></p>
         <ol>
-          <li>Go to <b>Walks</b> and tap any walk in <b>Walk history</b>. It can be tracked, imported from Google Maps, or added by hand.</li>
+          <li>Go to <b>Patrols</b> and tap any walk in <b>Patrol log</b>. It can be tracked, imported from Google Maps, or added by hand.</li>
           <li>Tap <b>⭐ Name this walk</b> and type a name.</li>
           <li>It now appears under <b>⭐ Our walks</b>.</li>
         </ol>
@@ -330,7 +390,7 @@
         </ul>
         <p><b>Step 2: import into Stella's app</b></p>
         <ol>
-          <li>Go to <b>Walks</b> → <b>Import from Google Maps</b> → <b>Choose Timeline file</b>, and pick the file you saved.</li>
+          <li>Go to <b>Patrols</b> → <b>Import from Google Maps</b> → <b>Choose Timeline file</b>, and pick the file you saved.</li>
           <li>You'll see every walk Google recorded. <b>Untick any walk Stella wasn't on</b> (e.g. walking to the shops).</li>
           <li>Tap <b>Save</b>.</li>
         </ol>
@@ -339,11 +399,11 @@
 
       <details id="help-photos"><summary>📷 Photos</summary>
         <ul>
-          <li><b>Photos tab:</b> tap <b>Take photo</b> to use the camera, or <b>Add from gallery</b> to pick several at once.</li>
+          <li><b>Recon tab:</b> tap <b>Take photo</b> to use the camera, or <b>Add from gallery</b> to pick several at once.</li>
           <li><b>On a walk:</b> tap <b>📷 Take a photo on this walk</b> while tracking. It's linked to that walk and pinned on its map.</li>
           <li><b>Add to an old walk:</b> tap the walk in Walk history, then <b>Add photos</b>.</li>
           <li><b>Tap any photo</b> to see it full size, add a caption, jump to its walk, <b>Save / share</b> it (e.g. to WhatsApp or your gallery), or delete it.</li>
-          <li>Use <b>🦮 Walk photos</b> at the top of the Photos tab to see only walk photos.</li>
+          <li>Use <b>🦮 Walk photos</b> at the top of the Recon tab to see only walk photos.</li>
         </ul>
         <p>With family sharing on, everyone sees every photo. Photos are shrunk to save space (still sharp on a phone); the free plan holds roughly 4,000. Deleting a photo deletes it for everyone.</p>
       </details>
@@ -355,8 +415,8 @@
           <li>× her <b>lifestyle</b> number: ×1.8 for an adult girl who isn't spayed.</li>
           <li>÷ the <b>calories in her food</b> = grams per day, split into meals.</li>
         </ol>
-        <p><b>Do this once:</b> find "kcal per 100 g" (or "kcal/kg"; divide that by 10) on her food bag and type it into <b>Food → Her food</b>. If the bag lists it per cup instead, ask your vet or check the brand's website.</p>
-        <p><b>Feeding:</b> tap <b>+ 1 meal</b> after each meal (or type exact grams). The ring on Home fills up and shows what's left today, so nobody feeds her twice.</p>
+        <p><b>Do this once:</b> find "kcal per 100 g" (or "kcal/kg"; divide that by 10) on her food bag and type it into <b>Rations → Her rations</b>. If the bag lists it per cup instead, ask your vet or check the brand's website.</p>
+        <p><b>Feeding:</b> tap <b>+ 1 meal</b> after each meal (or type exact grams). The ring on Base fills up and shows what's left today, so nobody feeds her twice.</p>
         <p><b>Adjusting:</b> if her weekly graph keeps going up, choose a lower lifestyle option; if she's losing weight she shouldn't, choose a higher one. Treats count, so keep them small. This is a guide; your vet knows best.</p>
       </details>
 
@@ -370,7 +430,7 @@
           <li>Open the <b>Rules</b> tab, delete what's there, paste the rules below, and click <b>Publish</b>.</li>
           <li>Click the ⚙️ next to "Project overview" → <b>Project settings</b>. Under <b>Your apps</b>, click the <b>&lt;/&gt;</b> (web) icon, type any nickname, and click <b>Register app</b>.</li>
           <li>Copy the whole <code>firebaseConfig = { … }</code> block it shows.</li>
-          <li>In Stella's app, go to <b>Setup → Family sharing</b>, paste it, and type a <b>family code</b> that's hard to guess (e.g. <i>stella-oak-7731</i>). Tap <b>Connect</b>.</li>
+          <li>In Stella's app, go to <b>HQ → Family sharing</b>, paste it, and type a <b>family code</b> that's hard to guess (e.g. <i>stella-oak-7731</i>). Tap <b>Connect</b>.</li>
           <li>Tap <b>Share setup link</b> and send it to the family.</li>
         </ol>
         <p>Rules to paste in step 4:</p>
@@ -386,7 +446,7 @@ service cloud.firestore {
       </details>
 
       <details id="help-backup"><summary>💾 Backup</summary>
-        <p><b>Setup → Export data</b> saves weights, walks, meals and settings to a file. <b>Import</b> loads one back. With family sharing on, everything is already stored safely online as well.</p>
+        <p><b>HQ → Export data</b> saves weights, walks, meals and settings to a file. <b>Import</b> loads one back. With family sharing on, everything is already stored safely online as well.</p>
       </details>
 
       <details id="help-trouble"><summary>🛠️ Something's not working</summary>
@@ -410,12 +470,12 @@ service cloud.firestore {
 </div>
 
 <nav class="tabs">
-  <button data-tab="home" class="active"><span>🏠</span>Home</button>
-  <button data-tab="weight"><span>⚖️</span>Weight</button>
-  <button data-tab="walks"><span>🦮</span>Walks</button>
-  <button data-tab="photos"><span>📷</span>Photos</button>
-  <button data-tab="food"><span>🥣</span>Food</button>
-  <button data-tab="settings"><span>⚙️</span>Setup</button>
+  <button data-tab="home" class="active"><span>🏠</span>Base</button>
+  <button data-tab="weight"><span>⚖️</span>Weigh-in</button>
+  <button data-tab="walks"><span>🦮</span>Patrols</button>
+  <button data-tab="photos"><span>📷</span>Recon</button>
+  <button data-tab="food"><span>🥣</span>Rations</button>
+  <button data-tab="settings"><span>⚙️</span>HQ</button>
 </nav>
 
 <div id="toast" class="toast"></div>
