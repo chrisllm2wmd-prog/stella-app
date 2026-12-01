@@ -858,7 +858,7 @@ function fillSettings() {
   $('sKcal').value = settings.kcal; $('sTopKcal').value = settings.topperKcal; $('sTopPct').value = settings.topperPct;
   $('sTopPctOut').textContent = settings.topperPct + '%'; $('sMeals').value = settings.meals; $('sFactor').value = String(settings.factor);
   $('sTarget').value = settings.target; $('sBirth').value = settings.birth; $('sName').value = me;
-  const cfg = load('stella.fb', null); $('sFb').value = cfg ? JSON.stringify(cfg.config, null, 1) : ''; $('sFamily').value = cfg ? cfg.family : '';
+  const cfg = load('stella.fb', null); $('sFamily').value = cfg ? cfg.family : '';
 }
 $('sTopPct').oninput = () => { $('sTopPctOut').textContent = $('sTopPct').value + '%'; settings.topperPct = $('sTopPct').value; render(); };
 [['sKcal', 'kcal'], ['sTopKcal', 'topperKcal'], ['sTopPct', 'topperPct'], ['sMeals', 'meals'], ['sFactor', 'factor'], ['sTarget', 'target'], ['sBirth', 'birth']].forEach(([id, key]) =>
@@ -890,6 +890,20 @@ function parseConfig(text) {
 }
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
 
+// The family's Firebase project. This web config is designed by Firebase to be public (it only
+// says which project to talk to); access is limited by the Firestore rules, and Stella's data
+// lives under a hard-to-guess family code that is never stored in this code.
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyDHklrdAyOQiM0WRhhd0kPfeUqUrSBeCoY',
+  authDomain: 'stella-a039a.firebaseapp.com',
+  projectId: 'stella-a039a',
+  storageBucket: 'stella-a039a.firebasestorage.app',
+  messagingSenderId: '792825499767',
+  appId: '1:792825499767:web:64073acd103a00885db672',
+};
+const cleanFamily = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+const familyLink = fam => location.origin + location.pathname + '#join=' + encodeURIComponent(fam);
+
 async function connect(cfg) {
   const status = $('syncStatus');
   status.textContent = 'Connecting…';
@@ -898,7 +912,7 @@ async function connect(cfg) {
       await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
       await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
     }
-    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg.config);
+    const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg.config || FIREBASE_CONFIG);
     const db = app.firestore();
     try { db.settings({ ignoreUndefinedProperties: true }); } catch {}
     try { await db.enablePersistence({ synchronizeTabs: true }); } catch {}
@@ -933,28 +947,38 @@ async function connect(cfg) {
     fb = null; status.textContent = 'Not synced: ' + err.message; status.classList.remove('on');
   }
 }
+function joinFamily(family) {
+  const prev = load('stella.fb', null);
+  save('stella.fb', { family });
+  // Switching families needs a fresh start of the database connection.
+  if (prev && prev.family !== family && fb) { location.reload(); return; }
+  if (!fb) connect({ family }).then(() => toast(fb ? '🎖️ Joined the family unit!' : 'Could not connect. Check your internet'));
+}
 $('sConnect').onclick = () => {
-  try {
-    const family = ($('sFamily').value.trim() || 'stella-family').replace(/[^\w-]/g, '-');
-    const cfg = { config: parseConfig($('sFb').value), family };
-    save('stella.fb', cfg); connect(cfg).then(() => toast(fb ? 'Connected!' : 'Could not connect'));
-  } catch (e) { toast(e.message); }
+  const family = cleanFamily($('sFamily').value);
+  if (family.length < 8) return toast('Family code looks too short. Check the link you were sent');
+  joinFamily(family);
 };
 $('sShare').onclick = async () => {
   const cfg = load('stella.fb', null);
-  if (!cfg) return toast('Connect first, then share');
-  const link = location.origin + location.pathname + '#setup=' + btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
-  if (navigator.share) { try { await navigator.share({ title: 'Stella app', text: "Open this to join Stella's app:", url: link }); return; } catch {} }
+  if (!cfg) return toast('Join the family first, then share');
+  const link = familyLink(cfg.family);
+  if (navigator.share) { try { await navigator.share({ title: 'Stella app', text: "Join Inter\"Stella\" Supernova's unit! Open this on your phone:", url: link }); return; } catch {} }
   try { await navigator.clipboard.writeText(link); toast('Link copied. Send it to the family'); } catch { prompt('Copy this link:', link); }
 };
 
 // ---------- boot ----------
-if (location.hash.startsWith('#setup=')) {
+if (location.hash.startsWith('#join=') || location.hash.startsWith('#setup=')) {
   try {
-    const cfg = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7)))));
-    save('stella.fb', cfg); history.replaceState(null, '', location.pathname);
-    setTimeout(() => { if (!me) { showTab('settings'); toast("Connected! Now type your name"); } }, 1500);
+    const family = location.hash.startsWith('#join=')
+      ? cleanFamily(decodeURIComponent(location.hash.slice(6)))
+      : cleanFamily(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7))))).family);
+    if (family.length >= 8) {
+      save('stella.fb', { family });
+      setTimeout(() => { toast('🎖️ Welcome to the unit!'); if (!me) { showTab('settings'); setTimeout(() => $('sName').focus(), 300); } }, 1500);
+    }
   } catch {}
+  history.replaceState(null, '', location.pathname);
 }
 fillSettings(); render(); renderPhotos();
 if (walk) { showTab('walks'); startTracking(); toast('Walk still going'); }

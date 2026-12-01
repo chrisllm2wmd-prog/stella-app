@@ -36,7 +36,7 @@
       <ol class="steps">
         <li id="wsInstall"><b>Put the app on your home screen</b><span>So it opens like a normal app. <a href="#" data-help="install">Show me how</a></span></li>
         <li id="wsName"><b>Type your name</b><span>So the family can see who logged what. <a href="#" data-go-settings>Go to HQ</a></span></li>
-        <li id="wsShare"><b>Join the family</b><span>Open the setup link someone sent you, or set up sharing if you're first. <a href="#" data-help="sharing">Show me how</a></span></li>
+        <li id="wsShare"><b>Join the family</b><span>Open the family link someone sent you (WhatsApp, text…). <a href="#" data-help="sharing">Show me how</a></span></li>
       </ol>
       <button class="btn ghost" id="welcomeHide">Hide this</button>
     </div>
@@ -268,13 +268,13 @@
     </div>
     <div class="card">
       <h2>Family sharing</h2>
-      <p class="hint"><b>Joining?</b> You don't need anything here. Just open the setup link the family sent you.<br><b>First person setting it up?</b> Follow <a href="#" data-help="sharing">the sharing steps</a>, paste the Firebase settings below, tap <b>Connect</b>, then tap <b>Share setup link</b>.</p>
-      <textarea id="sFb" rows="6" placeholder='{"apiKey":"...","projectId":"..."}'></textarea>
-      <label>Family code <input id="sFamily" placeholder="stella-family"></label>
+      <p class="hint" id="famHint"><b>To join:</b> open the family link someone sent you. That's it. Or type the family code below and tap <b>Join</b>.</p>
+      <label>Family code <input id="sFamily" placeholder="e.g. stella-supernova-k7q3m9" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
       <div class="row">
-        <button class="btn" id="sConnect">Connect</button>
-        <button class="btn ghost" id="sShare">Share setup link</button>
+        <button class="btn" id="sConnect">Join</button>
+        <button class="btn ghost" id="sShare">📤 Send family link</button>
       </div>
+      <p class="hint">Only send the link to family: anyone with it can see and add to Stella's records.</p>
     </div>
     <div class="card">
       <h2>Backup</h2>
@@ -428,28 +428,18 @@
       </details>
 
       <details id="help-sharing"><summary>👨‍👩‍👧 Family sharing</summary>
-        <p><b>Joining (everyone except the first person):</b> just open the setup link that was sent to you, on your phone. That's it. The top of the app says <i>"Shared with family"</i>.</p>
-        <p><b>Setting it up (first person only, about 5 minutes, free):</b></p>
+        <p>Sharing is already set up. Everyone in the family sees the same weights, patrols, meals, baths and photos, updated live.</p>
+        <p><b>Joining:</b></p>
         <ol>
-          <li>On a computer, go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> and sign in with your Google account.</li>
-          <li>Click <b>Create a project</b>, name it <i>stella</i>, and turn Google Analytics <b>off</b>. Click Create.</li>
-          <li>In the left menu: <b>Build → Firestore Database → Create database</b>. Pick a location near you, choose <b>production mode</b>, then Create.</li>
-          <li>Open the <b>Rules</b> tab, delete what's there, paste the rules below, and click <b>Publish</b>.</li>
-          <li>Click the ⚙️ next to "Project overview" → <b>Project settings</b>. Under <b>Your apps</b>, click the <b>&lt;/&gt;</b> (web) icon, type any nickname, and click <b>Register app</b>.</li>
-          <li>Copy the whole <code>firebaseConfig = { … }</code> block it shows.</li>
-          <li>In Stella's app, go to <b>HQ → Family sharing</b>, paste it, and type a <b>family code</b> that's hard to guess (e.g. <i>stella-oak-7731</i>). Tap <b>Connect</b>.</li>
-          <li>Tap <b>Share setup link</b> and send it to the family.</li>
+          <li>Open the <b>family link</b> someone sent you (WhatsApp, text…) <b>on your phone</b>.</li>
+          <li>The app opens and says <i>"Welcome to the unit!"</i>. The top of the app now says <i>"Shared with family"</i>.</li>
+          <li>Type your name in <b>HQ</b>, then put the app on your home screen (see "Installing on your phone").</li>
         </ol>
-        <p>Rules to paste in step 4:</p>
-        <pre>rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-    match /families/{family}/{document=**} {
-      allow read, write: if true;
-    }
-  }
-}</pre>
-        <p>Anyone with the setup link can see and add to Stella's data, so only send it to family. Everything you logged before connecting is uploaded automatically.</p>
+        <p><b>iPhone tip:</b> open the family link in <b>Safari</b> first, then add it to the home screen from there. The home-screen app keeps the connection.</p>
+        <p><b>Inviting someone:</b> go to <b>HQ → Family sharing</b> and tap <b>📤 Send family link</b>.</p>
+        <p><b>Lost the link?</b> Ask someone already in, or type the family code (shown in HQ on their phone) and tap <b>Join</b>.</p>
+        <p>Anyone with the link can see and add to Stella's records, so only send it to family. Anything you logged before joining is added automatically.</p>
+        <p class="hint">Behind the scenes: the data is stored in a free Google Firebase project ("stella", London), owned by the Google account that set it up.</p>
       </details>
 
       <details id="help-backup"><summary>💾 Backup</summary>
