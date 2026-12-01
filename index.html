@@ -217,7 +217,8 @@
     <button class="help-link" data-help="food">ⓘ How rations are worked out</button>
     <div class="card">
       <h2>Daily rations</h2>
-      <div class="food-big"><b id="fGrams">–</b><span>grams per day</span></div>
+      <div class="food-big"><b id="fGrams">–</b><span>grams per day in total</span></div>
+      <div class="split" id="fSplit"></div>
       <div class="meals" id="fMeals"></div>
       <div class="calc" id="fCalc"></div>
     </div>
@@ -232,8 +233,13 @@
     </div>
     <div class="card">
       <h2>Her rations</h2>
-      <label>Calories in her food (kcal per 100 g, printed on the bag)
+      <label>🥣 Kibble: James Wellbeloved lamb (kcal per 100 g)
         <input id="sKcal" type="number" min="50" max="700" inputmode="numeric"></label>
+      <label>🍖 Wet topper: steamed lamb (kcal per 100 g)
+        <input id="sTopKcal" type="number" min="0" max="700" inputmode="numeric"></label>
+      <label>Topper share of the bowl, by weight: <b id="sTopPctOut"></b>
+        <input id="sTopPct" type="range" min="0" max="30" step="1"></label>
+      <p class="hint">Set the topper to 0% for kibble only. If you change food, update the kcal from the bag.</p>
       <label>Meals per day <input id="sMeals" type="number" min="1" max="6" inputmode="numeric"></label>
       <label>Lifestyle
         <select id="sFactor">
@@ -415,7 +421,8 @@
           <li>× her <b>lifestyle</b> number: ×1.8 for an adult girl who isn't spayed.</li>
           <li>÷ the <b>calories in her food</b> = grams per day, split into meals.</li>
         </ol>
-        <p><b>Do this once:</b> find "kcal per 100 g" (or "kcal/kg"; divide that by 10) on her food bag and type it into <b>Rations → Her rations</b>. If the bag lists it per cup instead, ask your vet or check the brand's website.</p>
+        <p><b>Her food is already set up:</b> James Wellbeloved lamb kibble (364 kcal per 100 g) with a steamed lamb wet topper (191 kcal per 100 g) making up about 12% of the bowl by weight. The app shows the kibble and topper grams separately. Weigh the kibble and topper on kitchen scales.</p>
+        <p><b>Changing food?</b> Find "kcal per 100 g" (or "kcal/kg"; divide that by 10) on the bag and type it into <b>Rations → Her rations</b>. Move the <b>topper share</b> slider to match how much topper you add (0% for kibble only).</p>
         <p><b>Feeding:</b> tap <b>+ 1 meal</b> after each meal (or type exact grams). The ring on Base fills up and shows what's left today, so nobody feeds her twice.</p>
         <p><b>Adjusting:</b> if her weekly graph keeps going up, choose a lower lifestyle option; if she's losing weight she shouldn't, choose a higher one. Treats count, so keep them small. This is a guide; your vet knows best.</p>
       </details>

@@ -34,7 +34,8 @@ const ORDERS = [
 function agoText(ts) { const d = Math.floor((startOfDay() - startOfDay(ts)) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; }
 
 // ---------- state ----------
-const DEFAULTS = { kcal: 370, meals: 2, factor: 1.8, target: '', birth: '2025-10-01' };
+// Her food: James Wellbeloved lamb kibble (364 kcal/100 g) + steamed lamb wet topper (191 kcal/100 g), topper ~10-15% of the bowl by weight.
+const DEFAULTS = { kcal: 364, topperKcal: 191, topperPct: 12, meals: 2, factor: 1.8, target: '', birth: '2025-10-01' };
 let settings = Object.assign({}, DEFAULTS, load('stella.settings', {}));
 let entries = load('stella.entries', {});           // id -> entry
 let me = load('stella.name', '');
@@ -79,8 +80,13 @@ function foodPlan() {
   const kg = useTarget ? target : now;
   const rer = 70 * Math.pow(kg, 0.75);               // resting energy requirement
   const mer = rer * Number(settings.factor);          // daily energy requirement
-  const grams = mer / Number(settings.kcal) * 100;
-  return { kg, now, useTarget, rer, mer, grams, perMeal: grams / Number(settings.meals) };
+  // The bowl is a mix by weight: (100 - p)% kibble + p% topper, so work out the mix's calories per 100 g.
+  const p = Math.min(50, Math.max(0, Number(settings.topperPct) || 0)) / 100;
+  const mixKcal = (1 - p) * Number(settings.kcal) + p * (Number(settings.topperKcal) || 0);
+  const grams = mer / mixKcal * 100;
+  const meals = Number(settings.meals) || 1;
+  return { kg, now, useTarget, rer, mer, grams, p, mixKcal, dry: grams * (1 - p), topper: grams * p,
+    perMeal: grams / meals, dryMeal: grams * (1 - p) / meals, topperMeal: grams * p / meals };
 }
 
 // ---------- tabs ----------
@@ -245,14 +251,20 @@ function render() {
     .replace('<li>', `<li data-walk="${esc(w.id)}" style="cursor:pointer">`)).join('') || '<li>No walks yet.</li>';
   // food
   $('fGrams').textContent = target;
+  $('fSplit').innerHTML = plan.p > 0
+    ? `<span>🥣 <b>${Math.round(plan.dry)} g</b> kibble</span><span>+</span><span>🍖 <b>${Math.round(plan.topper)} g</b> topper</span>`
+    : `<span>🥣 <b>${Math.round(plan.dry)} g</b> kibble</span>`;
   $('fMeals').innerHTML = Array.from({ length: Number(settings.meals) }, (_, i) =>
-    `<div class="meal"><b>${Math.round(plan.perMeal)} g</b><span>Meal ${i + 1}</span></div>`).join('');
+    `<div class="meal"><span>Meal ${i + 1}</span><b>${Math.round(plan.dryMeal)} g</b><span>kibble</span>${plan.p > 0 ? `<b>${Math.round(plan.topperMeal)} g</b><span>topper</span>` : ''}</div>`).join('');
   $('fCalc').innerHTML = (plan.useTarget
     ? `She weighs <b>${plan.now.toFixed(1)} kg</b>, above her <b>${plan.kg.toFixed(1)} kg</b> target, so she's fed for her target weight:<br>`
     : `How it's worked out, for Stella at <b>${plan.kg.toFixed(1)} kg</b> (latest weigh-in):<br>`) + `
     Resting energy = 70 × ${plan.kg.toFixed(1)}<sup>0.75</sup> = <b>${Math.round(plan.rer)} kcal</b><br>
     × ${settings.factor} lifestyle = <b>${Math.round(plan.mer)} kcal a day</b><br>
-    ÷ ${settings.kcal} kcal per 100 g = <b>${target} g a day</b><br>
+    ${plan.p > 0
+      ? `Bowl mix: ${100 - Math.round(plan.p * 100)}% kibble (${settings.kcal} kcal/100 g) + ${Math.round(plan.p * 100)}% topper (${settings.topperKcal} kcal/100 g) = <b>${Math.round(plan.mixKcal)} kcal per 100 g</b><br>
+         ${Math.round(plan.mer)} ÷ ${Math.round(plan.mixKcal)} × 100 = <b>${target} g a day</b> (${Math.round(plan.dry)} g kibble + ${Math.round(plan.topper)} g topper)<br>`
+      : `÷ ${settings.kcal} kcal per 100 g = <b>${target} g a day</b><br>`}
     Treats count too: keep them under ~${Math.round(plan.mer * 0.1)} kcal a day (10%).`;
   $('fList').innerHTML = meals.filter(m => m.ts >= startOfDay()).map(m => li(m, `🥣 <b>${m.grams} g</b>`)).join('') || '<li>No meals logged today.</li>';
 
@@ -843,11 +855,13 @@ $('fMealBtn').onclick = () => { addEntry({ type: 'meal', ts: Date.now(), grams: 
 
 // ---------- settings ----------
 function fillSettings() {
-  $('sKcal').value = settings.kcal; $('sMeals').value = settings.meals; $('sFactor').value = String(settings.factor);
+  $('sKcal').value = settings.kcal; $('sTopKcal').value = settings.topperKcal; $('sTopPct').value = settings.topperPct;
+  $('sTopPctOut').textContent = settings.topperPct + '%'; $('sMeals').value = settings.meals; $('sFactor').value = String(settings.factor);
   $('sTarget').value = settings.target; $('sBirth').value = settings.birth; $('sName').value = me;
   const cfg = load('stella.fb', null); $('sFb').value = cfg ? JSON.stringify(cfg.config, null, 1) : ''; $('sFamily').value = cfg ? cfg.family : '';
 }
-[['sKcal', 'kcal'], ['sMeals', 'meals'], ['sFactor', 'factor'], ['sTarget', 'target'], ['sBirth', 'birth']].forEach(([id, key]) =>
+$('sTopPct').oninput = () => { $('sTopPctOut').textContent = $('sTopPct').value + '%'; settings.topperPct = $('sTopPct').value; render(); };
+[['sKcal', 'kcal'], ['sTopKcal', 'topperKcal'], ['sTopPct', 'topperPct'], ['sMeals', 'meals'], ['sFactor', 'factor'], ['sTarget', 'target'], ['sBirth', 'birth']].forEach(([id, key]) =>
   $(id).onchange = () => { settings[key] = $(id).value; saveSettings(); });
 $('sName').onchange = () => { me = $('sName').value.trim(); save('stella.name', me); toast('Hi ' + (me || 'there') + '!'); };
 
