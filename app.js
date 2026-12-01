@@ -22,11 +22,17 @@ let settings = Object.assign({}, DEFAULTS, load('stella.settings', {}));
 let entries = load('stella.entries', {});           // id -> entry
 let me = load('stella.name', '');
 let fb = null;                                     // { db, famRef } when connected
+let photos = {};                                   // id -> { id, ts, by, caption, walkId, lat, lng, thumb }
+let photoFilter = 'all';
+let modalMap = null;
 
-// Seed with the weight from Stella's card (fixed id, so phones never duplicate it).
-if (!Object.keys(entries).length) {
-  entries['seed-2026-11-25'] = { id: 'seed-2026-11-25', type: 'weight', kg: 10.3, ts: new Date(2026, 10, 25, 9).getTime(), by: "Stella's card" };
-  save('stella.entries', entries);
+// Known weigh-ins, added once per phone (fixed ids, so phones never duplicate them).
+if (load('stella.seedv', 0) < 2) {
+  [['seed-2026-11-25', 10.3, new Date(2026, 10, 25, 9), "Stella's card"],
+   ['seed-2026-12-01', 11.3, new Date(2026, 11, 1, 9), 'Family']].forEach(([id, kg, d, by]) => {
+    if (!entries[id]) entries[id] = { id, type: 'weight', kg, ts: d.getTime(), by };
+  });
+  save('stella.entries', entries); save('stella.seedv', 2);
 }
 
 const list = type => Object.values(entries).filter(e => e.type === type).sort((a, b) => b.ts - a.ts);
@@ -49,23 +55,48 @@ function saveSettings() {
 // ---------- food maths ----------
 function currentKg() { const w = list('weight')[0]; return w ? w.kg : 10.3; }
 function foodPlan() {
-  const kg = currentKg();
+  const now = currentKg(), target = parseFloat(settings.target);
+  // Vets feed an overweight dog for her ideal weight, not her current one.
+  const useTarget = target > 0 && now > target;
+  const kg = useTarget ? target : now;
   const rer = 70 * Math.pow(kg, 0.75);               // resting energy requirement
   const mer = rer * Number(settings.factor);          // daily energy requirement
   const grams = mer / Number(settings.kcal) * 100;
-  return { kg, rer, mer, grams, perMeal: grams / Number(settings.meals) };
+  return { kg, now, useTarget, rer, mer, grams, perMeal: grams / Number(settings.meals) };
 }
 
 // ---------- tabs ----------
+let lastTab = 'home';
 function showTab(name) {
+  const cur = document.querySelector('.tab.active')?.id.slice(4);
+  if (name === 'help' && cur !== 'help') lastTab = cur || 'home';
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   window.scrollTo(0, 0);
   if (name === 'walks') setTimeout(initMap, 50);
   render();
 }
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => showTab(b.dataset.go));
+function openHelp(section) {
+  showTab('help');
+  const d = $('help-' + section); if (!d) return;
+  d.open = true; d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 1500);
+  setTimeout(() => d.scrollIntoView({ block: 'start' }), 30);
+}
+// One click handler for buttons that move around the app.
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-tab],[data-go],[data-help],[data-back],[data-go-settings],[data-photo],[data-walk],[data-phf]');
+  if (!t || ev.target.closest('button.del, a[target]')) return;
+  if (t.tagName === 'A') ev.preventDefault();
+  if (t.dataset.tab) showTab(t.dataset.tab);
+  else if (t.dataset.go) { closeModal(); showTab(t.dataset.go); }
+  else if (t.dataset.help) { closeModal(); openHelp(t.dataset.help); }
+  else if (t.hasAttribute('data-back')) showTab(lastTab);
+  else if (t.hasAttribute('data-go-settings')) { showTab('settings'); setTimeout(() => $('sName').focus(), 100); }
+  else if (t.dataset.photo) openPhoto(t.dataset.photo);
+  else if (t.dataset.walk) openWalk(t.dataset.walk);
+  else if (t.dataset.phf) { photoFilter = t.dataset.phf; document.querySelectorAll('[data-phf]').forEach(c => c.classList.toggle('active', c === t)); renderPhotos(); }
+});
+$('welcomeHide').onclick = () => { save('stella.welcomeHidden', true); render(); };
 
 // ---------- charts ----------
 const charts = {};
@@ -135,6 +166,10 @@ function render() {
   const overdue = !lastW || Date.now() - lastW.ts > 7 * DAY;
 
   // home
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const steps = [installed, !!me, !!load('stella.fb', null)];
+  ['wsInstall', 'wsName', 'wsShare'].forEach((id, i) => $(id).classList.toggle('done', steps[i]));
+  $('welcome').classList.toggle('hidden', load('stella.welcomeHidden', false) || steps.every(Boolean));
   $('reminderBanner').classList.toggle('hidden', !overdue);
   $('hWeight').textContent = lastW ? lastW.kg.toFixed(1) + ' kg' : '–';
   $('hWeightAgo').textContent = lastW ? agoText(lastW.ts) : 'not weighed yet';
@@ -158,12 +193,16 @@ function render() {
   // weight
   $('wList').innerHTML = weights.map(w => li(w, `<b>${w.kg.toFixed(1)} kg</b>`)).join('');
   // walks
-  $('walkList').innerHTML = walks.map(w => li(w, walkText(w), mapsLink(w.route))).join('') || '<li>No walks yet.</li>';
+  const phCount = {}; Object.values(photos).forEach(p => { if (p.walkId) phCount[p.walkId] = (phCount[p.walkId] || 0) + 1; });
+  $('walkList').innerHTML = walks.map(w => li(w, walkText(w) + (phCount[w.id] ? `<span class="tag">📷 ${phCount[w.id]}</span>` : ''), '<span class="link">›</span>')
+    .replace('<li>', `<li data-walk="${esc(w.id)}" style="cursor:pointer">`)).join('') || '<li>No walks yet.</li>';
   // food
   $('fGrams').textContent = target;
   $('fMeals').innerHTML = Array.from({ length: Number(settings.meals) }, (_, i) =>
     `<div class="meal"><b>${Math.round(plan.perMeal)} g</b><span>Meal ${i + 1}</span></div>`).join('');
-  $('fCalc').innerHTML = `How it's worked out, for Stella at <b>${plan.kg.toFixed(1)} kg</b> (latest weigh-in):<br>
+  $('fCalc').innerHTML = (plan.useTarget
+    ? `She weighs <b>${plan.now.toFixed(1)} kg</b>, above her <b>${plan.kg.toFixed(1)} kg</b> target, so she's fed for her target weight:<br>`
+    : `How it's worked out, for Stella at <b>${plan.kg.toFixed(1)} kg</b> (latest weigh-in):<br>`) + `
     Resting energy = 70 × ${plan.kg.toFixed(1)}<sup>0.75</sup> = <b>${Math.round(plan.rer)} kcal</b><br>
     × ${settings.factor} lifestyle = <b>${Math.round(plan.mer)} kcal a day</b><br>
     ÷ ${settings.kcal} kcal per 100 g = <b>${target} g a day</b><br>
@@ -245,6 +284,7 @@ function onPos(p) {
   if (!walk || p.coords.accuracy > 40) return;   // ignore poor GPS fixes
   const pt = [+p.coords.latitude.toFixed(5), +p.coords.longitude.toFixed(5)];
   const last = walk.pts[walk.pts.length - 1];
+  walk.here = pt;
   if (last) { const d = haversine(last, pt); if (d < 0.005) return; walk.km += d; }
   walk.pts.push(pt); save('stella.walk', walk);
   if (map) { line.setLatLngs(walk.pts); dot.setLatLng(pt).addTo(map); map.panTo(pt); }
@@ -256,10 +296,18 @@ async function startTracking() {
   timer = setInterval(tick, 1000); tick();
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
   $('walkBtn').textContent = '■ Finish walk'; $('walkBtn').classList.add('stop');
+  $('walkPhoto').classList.remove('hidden');
 }
+$('walkPhotoIn').onchange = async ev => {
+  const files = [...ev.target.files]; ev.target.value = '';
+  if (!walk || !files.length) return;
+  const here = walk.here || walk.pts[walk.pts.length - 1];
+  const added = await addPhotos(files, here ? { walkId: walk.id, lat: here[0], lng: here[1] } : { walkId: walk.id });
+  if (map && here && added[0] && typeof L !== 'undefined') L.marker(here, { icon: photoPin(added[0]) }).addTo(map);
+};
 $('walkBtn').onclick = () => {
   if (!walk) {
-    walk = { start: Date.now(), pts: [], km: 0 }; save('stella.walk', walk);
+    walk = { id: uid(), start: Date.now(), pts: [], km: 0 }; save('stella.walk', walk);
     if (line) line.setLatLngs([]);
     startTracking(); toast('Walk started. Have fun!');
     return;
@@ -268,9 +316,11 @@ $('walkBtn').onclick = () => {
   const minutes = Math.max(1, Math.round((Date.now() - walk.start) / 60000));
   let route = walk.pts;
   if (route.length > 300) { const step = route.length / 300; route = Array.from({ length: 300 }, (_, i) => route[Math.floor(i * step)]).concat([walk.pts[walk.pts.length - 1]]); }
-  addEntry({ type: 'walk', ts: walk.start, minutes, km: +walk.km.toFixed(2), route });
+  addEntry({ id: walk.id || uid(), type: 'walk', ts: walk.start, minutes, km: +walk.km.toFixed(2), route });
   walk = null; save('stella.walk', null);
   $('walkBtn').textContent = '▶ Start walk'; $('walkBtn').classList.remove('stop');
+  $('walkPhoto').classList.add('hidden');
+  if (map) map.eachLayer(l => { if (l instanceof L.Marker) map.removeLayer(l); });
   $('liveTime').textContent = '00:00'; $('liveKm').textContent = '0.00';
   toast(`Walk saved: ${minutes} min`);
 };
@@ -400,6 +450,147 @@ $('gmSave').onclick = () => {
   gmWalks = []; $('gmResults').classList.add('hidden');
 };
 
+// ---------- photos ----------
+// Photos live in IndexedDB on the phone (localStorage is too small) and, with sharing on,
+// in Firestore: a small thumbnail per photo in "photos", the full image in "photoFull" (loaded when opened).
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('stella', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('photos'); r.result.createObjectStore('full'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+  const run = async (store, mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => { const t = db.transaction(store, mode); const req = fn(t.objectStore(store)); t.oncomplete = () => res(req && req.result); t.onerror = () => rej(t.error); });
+  };
+  return { get: (s, k) => run(s, 'readonly', o => o.get(k)), put: (s, k, v) => run(s, 'readwrite', o => o.put(v, k)),
+    del: (s, k) => run(s, 'readwrite', o => o.delete(k)), all: s => run(s, 'readonly', o => o.getAll()) };
+})();
+
+function readImage(file) {
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = () => rej(new Error('Not an image')); img.src = URL.createObjectURL(file); });
+}
+function shrink(img, max, q) {
+  const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function addPhotos(files, extra = {}) {
+  const added = [];
+  if (files.length > 1) toast(`Adding ${files.length} photos…`);
+  for (const file of files) {
+    try {
+      const img = await readImage(file);
+      let full = shrink(img, 1600, 0.8);
+      if (full.length > 900000) full = shrink(img, 1200, 0.7);   // stay well under Firestore's 1 MB per item
+      const fresh = Math.abs(Date.now() - file.lastModified) < 5 * 60000;
+      const meta = Object.assign({ id: uid(), ts: !extra.walkId && file.lastModified && !fresh ? file.lastModified : Date.now(),
+        by: me || 'Someone', caption: '', thumb: shrink(img, 360, 0.72) }, extra);
+      URL.revokeObjectURL(img.src);
+      photos[meta.id] = meta;
+      await idb.put('photos', meta.id, meta); await idb.put('full', meta.id, full);
+      if (fb) { fb.famRef.collection('photos').doc(meta.id).set(meta); fb.famRef.collection('photoFull').doc(meta.id).set({ data: full }); }
+      added.push(meta);
+    } catch (e) { toast("Couldn't add one photo"); }
+  }
+  if (added.length) { toast(added.length === 1 ? 'Photo added 📷' : `${added.length} photos added 📷`); renderPhotos(); render(); }
+  return added;
+}
+function updatePhoto(id, patch) {
+  const p = photos[id]; if (!p) return;
+  Object.assign(p, patch); idb.put('photos', id, p); renderPhotos();
+  if (fb) fb.famRef.collection('photos').doc(id).set(patch, { merge: true });
+}
+function deletePhoto(id) {
+  delete photos[id]; idb.del('photos', id); idb.del('full', id); renderPhotos(); render();
+  if (fb) { fb.famRef.collection('photos').doc(id).delete(); fb.famRef.collection('photoFull').doc(id).delete(); }
+}
+async function getFull(id) {
+  let data = await idb.get('full', id).catch(() => null);
+  if (!data && fb) {
+    try { data = (await fb.famRef.collection('photoFull').doc(id).get()).data()?.data; if (data) idb.put('full', id, data); } catch {}
+  }
+  return data;
+}
+const thumbBtn = p => `<button class="ph" data-photo="${esc(p.id)}"><img src="${esc(p.thumb)}" alt="" loading="lazy">${p.walkId ? '<span class="ph-tag">🦮</span>' : ''}</button>`;
+const photoPin = p => L.divIcon({ className: 'ph-pin', html: `<img src="${esc(p.thumb)}" alt="">`, iconSize: [44, 44], iconAnchor: [22, 22] });
+
+function renderPhotos() {
+  const all = Object.values(photos).sort((a, b) => b.ts - a.ts);
+  const shown = photoFilter === 'walks' ? all.filter(p => p.walkId) : all;
+  let html = '', month = '';
+  shown.forEach(p => {
+    const m = new Date(p.ts).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    if (m !== month) { html += (month ? '</div>' : '') + `<h3 class="month">${m}</h3><div class="grid">`; month = m; }
+    html += thumbBtn(p);
+  });
+  if (month) html += '</div>';
+  $('phGrid').innerHTML = html || `<div class="card"><p class="hint">${photoFilter === 'walks' ? 'No walk photos yet. Tap 📷 while tracking a walk.' : 'No photos yet. Add the first one above!'}</p></div>`;
+  $('phCount').textContent = all.length ? `${all.length} photo${all.length === 1 ? '' : 's'}` : '';
+  $('hPhotos').innerHTML = all.slice(0, 10).map(thumbBtn).join('') ||
+    '<p class="hint">No photos yet. Add some in the <b>📷 Photos</b> tab or while on a walk.</p>';
+}
+$('phCam').onchange = $('phPick').onchange = async ev => { const f = [...ev.target.files]; ev.target.value = ''; if (f.length) await addPhotos(f); };
+
+// ---------- pop-up sheet (photo viewer, walk details) ----------
+function openModal(html) {
+  if (modalMap) { modalMap.remove(); modalMap = null; }
+  $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); $('modal').querySelector('.modal-box').scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+}
+function closeModal() {
+  if (modalMap) { modalMap.remove(); modalMap = null; }
+  $('modal').classList.add('hidden'); document.body.style.overflow = '';
+}
+$('modalX').onclick = closeModal;
+$('modal').onclick = ev => { if (ev.target === $('modal')) closeModal(); };
+
+async function openPhoto(id) {
+  const p = photos[id]; if (!p) return;
+  const w = p.walkId && entries[p.walkId];
+  openModal(`<img id="pvImg" class="pv-img" src="${esc(p.thumb)}" alt="Photo of Stella">
+    <input id="pvCap" class="pv-cap" placeholder="Add a caption…" value="${esc(p.caption)}">
+    <p class="hint">${new Date(p.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${fmtTime(p.ts)} · added by ${esc(p.by)}</p>
+    ${w ? `<button class="btn ghost" data-walk="${esc(w.id)}">🦮 See this walk (${fmtDate(w.ts)}, ${w.minutes} min)</button>` : ''}
+    <div class="row"><button class="btn" id="pvShare">⬇ Save / share</button><button class="btn ghost danger" id="pvDel">Delete</button></div>`);
+  $('pvCap').onchange = () => { updatePhoto(id, { caption: $('pvCap').value.trim() }); toast('Caption saved'); };
+  $('pvDel').onclick = () => { if (confirm('Delete this photo for everyone?')) { deletePhoto(id); closeModal(); toast('Photo deleted'); } };
+  const full = await getFull(id);
+  if (full && $('pvImg') && photos[id] === p) $('pvImg').src = full;
+  $('pvShare').onclick = async () => {
+    const blob = await (await fetch(full || p.thumb)).blob();
+    const file = new File([blob], `stella-${new Date(p.ts).toISOString().slice(0, 10)}.jpg`, { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Stella', text: p.caption || '' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  };
+}
+
+function openWalk(id) {
+  const w = entries[id]; if (!w) return;
+  const ph = Object.values(photos).filter(p => p.walkId === id).sort((a, b) => a.ts - b.ts);
+  const hasRoute = w.route && w.route.length > 1;
+  openModal(`<h2>🦮 ${new Date(w.ts).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+    <p class="hint">${fmtTime(w.ts)} · <b>${w.minutes} min</b>${w.km ? ` · <b>${w.km.toFixed(2)} km</b>` : ''} · ${esc(w.by)}${w.source === 'google' ? ' · from Google Maps' : ''}</p>
+    ${hasRoute ? '<div id="wkMap" class="map"></div>' : '<p class="hint">No route map for this walk (it was added by hand).</p>'}
+    <h2>Photos from this walk</h2>
+    <div class="strip">${ph.map(thumbBtn).join('') || '<p class="hint">None yet.</p>'}</div>
+    <div class="row" style="margin-top:8px"><label class="btn">📷 Add photos<input id="wkAdd" type="file" accept="image/*" multiple hidden></label>${hasRoute ? mapsLink(w.route) : ''}</div>`);
+  $('wkAdd').onchange = async ev => { const f = [...ev.target.files]; ev.target.value = ''; if (f.length) { await addPhotos(f, { walkId: id }); openWalk(id); } };
+  if (hasRoute && typeof L !== 'undefined') {
+    modalMap = L.map('wkMap', { zoomControl: false, attributionControl: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(modalMap);
+    const ln = L.polyline(w.route, { color: '#4f7a5a', weight: 5 }).addTo(modalMap);
+    L.circleMarker(w.route[0], { radius: 6, color: '#fff', fillColor: '#4f7a5a', fillOpacity: 1, weight: 2 }).addTo(modalMap);
+    modalMap.fitBounds(ln.getBounds(), { padding: [24, 24] });
+    ph.filter(p => p.lat != null).forEach(p => L.marker([p.lat, p.lng], { icon: photoPin(p) }).addTo(modalMap).on('click', () => openPhoto(p.id)));
+    setTimeout(() => modalMap && modalMap.invalidateSize(), 200);
+  }
+}
+
 // ---------- food ----------
 $('fAdd').onclick = () => {
   const grams = parseInt($('fLog').value, 10);
@@ -453,17 +644,33 @@ async function connect(cfg) {
     }
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg.config);
     const db = app.firestore();
+    try { db.settings({ ignoreUndefinedProperties: true }); } catch {}
     try { await db.enablePersistence({ synchronizeTabs: true }); } catch {}
     const famRef = db.collection('families').doc(cfg.family);
+    // Push anything this phone logged before it joined, once only. After that Firestore
+    // queues offline changes itself, and re-uploading would bring back things others deleted.
+    const flag = 'stella.uploaded.' + cfg.family;
+    if (!load(flag, false)) {
+      const batch = db.batch(); Object.values(entries).forEach(e => batch.set(famRef.collection('entries').doc(e.id), e, { merge: true }));
+      await batch.commit();
+      for (const p of Object.values(photos)) {
+        await famRef.collection('photos').doc(p.id).set(p);
+        const full = await idb.get('full', p.id).catch(() => null);
+        if (full) await famRef.collection('photoFull').doc(p.id).set({ data: full });
+      }
+      save(flag, true);
+    }
     fb = { db, famRef };
-    // Push anything this phone logged before it was connected.
-    const local = Object.values(entries);
-    const batch = db.batch(); local.forEach(e => batch.set(famRef.collection('entries').doc(e.id), e, { merge: true }));
-    await batch.commit();
     famRef.collection('entries').onSnapshot(snap => {
       entries = {}; snap.forEach(d => { entries[d.id] = d.data(); });
       save('stella.entries', entries); render(); maybeNotify();
     }, err => { status.textContent = 'Sync error: ' + err.message; status.classList.remove('on'); });
+    famRef.collection('photos').onSnapshot(snap => {
+      const remote = {}; snap.forEach(d => { remote[d.id] = d.data(); });
+      Object.keys(photos).forEach(id => { if (!remote[id]) { idb.del('photos', id); idb.del('full', id); } });
+      Object.values(remote).forEach(p => { const l = photos[p.id]; if (!l || l.caption !== p.caption) idb.put('photos', p.id, p); });
+      photos = remote; renderPhotos(); render();
+    });
     famRef.onSnapshot(d => { const s = d.data()?.settings; if (s) { settings = Object.assign({}, DEFAULTS, s); save('stella.settings', settings); fillSettings(); render(); } });
     status.textContent = `Shared with family · ${cfg.family}`; status.classList.add('on');
   } catch (err) {
@@ -493,8 +700,13 @@ if (location.hash.startsWith('#setup=')) {
     setTimeout(() => { if (!me) { showTab('settings'); toast("Connected! Now type your name"); } }, 1500);
   } catch {}
 }
-fillSettings(); render();
+fillSettings(); render(); renderPhotos();
 if (walk) { showTab('walks'); startTracking(); toast('Walk still going'); }
-const saved = load('stella.fb', null); if (saved) connect(saved);
+navigator.storage?.persist?.().catch(() => {});
+idb.all('photos').catch(() => []).then(list => {
+  (list || []).forEach(p => { photos[p.id] = p; });
+  renderPhotos(); render();
+  const saved = load('stella.fb', null); if (saved) connect(saved);
+});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').then(maybeNotify).catch(() => {});
 })();

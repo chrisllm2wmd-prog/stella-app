@@ -23,11 +23,22 @@
     <h1>STELLA</h1>
     <div id="syncStatus" class="sync">On this phone only</div>
   </div>
+  <button class="help-btn" data-help="start" aria-label="Help">?</button>
 </header>
 
 <main>
   <!-- HOME -->
   <section id="tab-home" class="tab active">
+    <div id="welcome" class="card welcome hidden">
+      <h2>👋 Welcome to Stella's app</h2>
+      <p class="hint">Three quick steps on each phone:</p>
+      <ol class="steps">
+        <li id="wsInstall"><b>Put the app on your home screen</b><span>So it opens like a normal app. <a href="#" data-help="install">Show me how</a></span></li>
+        <li id="wsName"><b>Type your name</b><span>So the family can see who logged what. <a href="#" data-go-settings>Go to Setup</a></span></li>
+        <li id="wsShare"><b>Join the family</b><span>Open the setup link someone sent you, or set up sharing if you're first. <a href="#" data-help="sharing">Show me how</a></span></li>
+      </ol>
+      <button class="btn ghost" id="welcomeHide">Hide this</button>
+    </div>
     <div id="reminderBanner" class="banner hidden">
       ⚖️ Time for Stella's weekly weigh-in! <button data-go="weight">Weigh now</button>
     </div>
@@ -46,6 +57,10 @@
       <button class="btn" data-go="food">Log a meal</button>
     </div>
     <div class="card">
+      <h2>Latest photos <button class="link" data-go="photos">See all →</button></h2>
+      <div id="hPhotos" class="strip"></div>
+    </div>
+    <div class="card">
       <h2>Recent activity</h2>
       <ul id="hRecent" class="list"></ul>
     </div>
@@ -53,6 +68,7 @@
 
   <!-- WEIGHT -->
   <section id="tab-weight" class="tab">
+    <button class="help-link" data-help="weight">ⓘ How the weight tab works</button>
     <div class="card">
       <h2>Add weigh-in</h2>
       <div class="row">
@@ -81,6 +97,7 @@
 
   <!-- WALKS -->
   <section id="tab-walks" class="tab">
+    <button class="help-link" data-help="walks">ⓘ How walks work</button>
     <div class="card">
       <h2>Track a walk</h2>
       <div id="map" class="map"></div>
@@ -88,6 +105,7 @@
         <div><b id="liveTime">00:00</b><span>time</span></div>
         <div><b id="liveKm">0.00</b><span>km</span></div>
       </div>
+      <label id="walkPhoto" class="btn ghost big hidden">📷 Take a photo on this walk<input id="walkPhotoIn" type="file" accept="image/*" capture="environment" hidden></label>
       <button class="btn big" id="walkBtn">▶ Start walk</button>
       <p class="hint">Uses your phone's GPS. Keep the app open with the screen on while you walk; phones pause GPS for web apps when the screen is off.</p>
     </div>
@@ -134,12 +152,33 @@
     </div>
     <div class="card">
       <h2>Walk history</h2>
+      <p class="hint">Tap a walk to see its map and photos.</p>
       <ul id="walkList" class="list"></ul>
     </div>
   </section>
 
   <!-- FOOD -->
+  <!-- PHOTOS -->
+  <section id="tab-photos" class="tab">
+    <button class="help-link" data-help="photos">ⓘ How photos work</button>
+    <div class="card">
+      <h2>Stella's photos</h2>
+      <div class="row">
+        <label class="btn">📷 Take photo<input id="phCam" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn ghost">🖼️ Add from gallery<input id="phPick" type="file" accept="image/*" multiple hidden></label>
+      </div>
+      <div class="chips">
+        <button class="chip active" data-phf="all">All</button>
+        <button class="chip" data-phf="walks">🦮 Walk photos</button>
+        <span id="phCount" class="hint"></span>
+      </div>
+    </div>
+    <div id="phGrid"></div>
+  </section>
+
+  <!-- FOOD -->
   <section id="tab-food" class="tab">
+    <button class="help-link" data-help="food">ⓘ How the food is worked out</button>
     <div class="card">
       <h2>Daily food</h2>
       <div class="food-big"><b id="fGrams">–</b><span>grams per day</span></div>
@@ -174,6 +213,7 @@
 
   <!-- SETTINGS -->
   <section id="tab-settings" class="tab">
+    <button class="help-link" data-help="start">ⓘ Full help guide</button>
     <div class="card">
       <h2>Who's using this phone?</h2>
       <input id="sName" placeholder="Your name (e.g. Dad)">
@@ -186,7 +226,7 @@
     </div>
     <div class="card">
       <h2>Family sharing</h2>
-      <p class="hint">Paste the Firebase config here (see SETUP.md). Do it on one phone, then tap <b>Share setup link</b> and send that link to the family. Opening it connects their phone too.</p>
+      <p class="hint"><b>Joining?</b> You don't need anything here. Just open the setup link the family sent you.<br><b>First person setting it up?</b> Follow <a href="#" data-help="sharing">the sharing steps</a>, paste the Firebase settings below, tap <b>Connect</b>, then tap <b>Share setup link</b>.</p>
       <textarea id="sFb" rows="6" placeholder='{"apiKey":"...","projectId":"..."}'></textarea>
       <label>Family code <input id="sFamily" placeholder="stella-family"></label>
       <div class="row">
@@ -200,14 +240,158 @@
         <button class="btn ghost" id="sExport">Export data</button>
         <label class="btn ghost">Import<input id="sImport" type="file" accept=".json" hidden></label>
       </div>
+      <p class="hint">Saves weights, walks, meals and settings to a file. Photos aren't included; use <b>Save / share</b> on any photo to keep a copy.</p>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section id="tab-help" class="tab help">
+    <button class="btn ghost" data-back>← Back</button>
+    <div class="card">
+      <h2>❓ How to use Stella's app</h2>
+      <p class="hint">Tap a topic to open it.</p>
+
+      <details id="help-start"><summary>👋 Getting started</summary>
+        <ol>
+          <li><b>Put the app on your home screen</b> (see "Installing on your phone" below).</li>
+          <li>Go to <b>⚙️ Setup</b> and type your name. Everything you log is labelled with it.</li>
+          <li><b>Join the family:</b> open the setup link someone sent you (WhatsApp, text, etc.). The top of the app then says <i>"Shared with family"</i>. If you're the first person, see "Family sharing" below.</li>
+        </ol>
+        <p>The app has five tabs along the bottom: <b>Home</b> (today at a glance), <b>Weight</b>, <b>Walks</b>, <b>Photos</b> and <b>Food</b>, plus <b>Setup</b>. The <b>?</b> at the top right always brings you back here.</p>
+      </details>
+
+      <details id="help-install"><summary>📲 Installing on your phone</summary>
+        <p><b>Android (Chrome):</b></p>
+        <ol><li>Open the app link in Chrome.</li><li>Tap <b>⋮</b> (top right).</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>, then <b>Install</b>.</li></ol>
+        <p><b>iPhone (Safari, not Chrome):</b></p>
+        <ol><li>Open the app link in Safari.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>
+        <p>Stella's face appears as the app icon. Always open the app from that icon.</p>
+      </details>
+
+      <details id="help-weight"><summary>⚖️ Weighing Stella</summary>
+        <ol>
+          <li>Weigh her once a week, ideally the same day and time (e.g. Sunday morning before breakfast).</li>
+          <li><b>Easy way with bathroom scales:</b> weigh yourself, then weigh yourself holding Stella. The difference is her weight.</li>
+          <li>Go to <b>Weight</b>, type the kg (e.g. <i>10.4</i>) and tap <b>Save</b>. To log an older weigh-in, change the date first.</li>
+        </ol>
+        <p>The graph shows one point per week (the average if she was weighed more than once). Set a <b>target weight</b> in Setup and it appears as an orange dashed line.</p>
+        <p>When she hasn't been weighed for 7 days, an orange reminder appears on Home.</p>
+      </details>
+
+      <details id="help-reminders"><summary>🔔 Weekly weigh-in reminder</summary>
+        <ol>
+          <li>Go to <b>Weight</b> and tap <b>Add weekly reminder to calendar</b>.</li>
+          <li>A small file downloads. Tap it (or open it from your notifications or downloads).</li>
+          <li>Your calendar app opens. Tap <b>Add</b> or <b>Save</b>.</li>
+        </ol>
+        <p>You'll get a phone notification every Sunday at 9am. Each person who wants the reminder does this on their own phone. To change the day or time, edit the event in your calendar.</p>
+      </details>
+
+      <details id="help-walks"><summary>🦮 Tracking walks</summary>
+        <ol>
+          <li>Go to <b>Walks</b> and tap <b>▶ Start walk</b>. Allow location when asked.</li>
+          <li>Your route draws on the map as you walk, with the time and distance underneath.</li>
+          <li>Tap <b>📷 Take a photo on this walk</b> any time. The photo is pinned to the spot on the map.</li>
+          <li>Tap <b>■ Finish walk</b> when you're home.</li>
+        </ol>
+        <p><b>Important:</b> keep the app open with the screen on while walking (put the phone in your pocket with the screen awake). Phones stop GPS for web apps when the screen turns off. If you forget, use the Google Maps import below to catch up.</p>
+        <p><b>Forgot to track?</b> Type the minutes (and km if you know them) under <b>Or add one manually</b>.</p>
+        <p>Tap any walk in <b>Walk history</b> to see its route map, its photos, and a button to open it in Google Maps.</p>
+      </details>
+
+      <details id="help-google"><summary>🗺️ Importing walks from Google Maps</summary>
+        <p>If your phone has Google Maps Timeline turned on, you can pull in the walks it recorded. Do this about once a week.</p>
+        <p><b>Step 1: export from Google Maps</b></p>
+        <ul>
+          <li><b>Android:</b> Google Maps → your profile picture (top right) → <b>Your Timeline</b> → <b>⋮</b> → <b>Settings</b> → <b>Export Timeline data</b>. Save the file. If you can't find it there: phone <b>Settings → Location → Location services → Timeline → Export Timeline data</b>.</li>
+          <li><b>iPhone:</b> Google Maps → your profile picture → <b>Your Timeline</b> → <b>⋯</b> → <b>Location and privacy settings</b> → <b>Export Timeline data</b> → Save to Files.</li>
+        </ul>
+        <p><b>Step 2: import into Stella's app</b></p>
+        <ol>
+          <li>Go to <b>Walks</b> → <b>Import from Google Maps</b> → <b>Choose Timeline file</b>, and pick the file you saved.</li>
+          <li>You'll see every walk Google recorded. <b>Untick any walk Stella wasn't on</b> (e.g. walking to the shops).</li>
+          <li>Tap <b>Save</b>.</li>
+        </ol>
+        <p>Walks you already imported or tracked are greyed out, so importing the same file twice is safe. Car, bus and very short trips are left out automatically.</p>
+      </details>
+
+      <details id="help-photos"><summary>📷 Photos</summary>
+        <ul>
+          <li><b>Photos tab:</b> tap <b>Take photo</b> to use the camera, or <b>Add from gallery</b> to pick several at once.</li>
+          <li><b>On a walk:</b> tap <b>📷 Take a photo on this walk</b> while tracking. It's linked to that walk and pinned on its map.</li>
+          <li><b>Add to an old walk:</b> tap the walk in Walk history, then <b>Add photos</b>.</li>
+          <li><b>Tap any photo</b> to see it full size, add a caption, jump to its walk, <b>Save / share</b> it (e.g. to WhatsApp or your gallery), or delete it.</li>
+          <li>Use <b>🦮 Walk photos</b> at the top of the Photos tab to see only walk photos.</li>
+        </ul>
+        <p>With family sharing on, everyone sees every photo. Photos are shrunk to save space (still sharp on a phone); the free plan holds roughly 4,000. Deleting a photo deletes it for everyone.</p>
+      </details>
+
+      <details id="help-food"><summary>🥣 Food: how much to feed</summary>
+        <p>The app works out her daily food from her <b>latest weight</b>, using the standard vet formula:</p>
+        <ol>
+          <li><b>Resting energy</b> = 70 × weight<sup>0.75</sup> (the calories she burns lying still).</li>
+          <li>× her <b>lifestyle</b> number: ×1.8 for an adult girl who isn't spayed.</li>
+          <li>÷ the <b>calories in her food</b> = grams per day, split into meals.</li>
+        </ol>
+        <p><b>Do this once:</b> find "kcal per 100 g" (or "kcal/kg"; divide that by 10) on her food bag and type it into <b>Food → Her food</b>. If the bag lists it per cup instead, ask your vet or check the brand's website.</p>
+        <p><b>Feeding:</b> tap <b>+ 1 meal</b> after each meal (or type exact grams). The ring on Home fills up and shows what's left today, so nobody feeds her twice.</p>
+        <p><b>Adjusting:</b> if her weekly graph keeps going up, choose a lower lifestyle option; if she's losing weight she shouldn't, choose a higher one. Treats count, so keep them small. This is a guide; your vet knows best.</p>
+      </details>
+
+      <details id="help-sharing"><summary>👨‍👩‍👧 Family sharing</summary>
+        <p><b>Joining (everyone except the first person):</b> just open the setup link that was sent to you, on your phone. That's it. The top of the app says <i>"Shared with family"</i>.</p>
+        <p><b>Setting it up (first person only, about 5 minutes, free):</b></p>
+        <ol>
+          <li>On a computer, go to <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> and sign in with your Google account.</li>
+          <li>Click <b>Create a project</b>, name it <i>stella</i>, and turn Google Analytics <b>off</b>. Click Create.</li>
+          <li>In the left menu: <b>Build → Firestore Database → Create database</b>. Pick a location near you, choose <b>production mode</b>, then Create.</li>
+          <li>Open the <b>Rules</b> tab, delete what's there, paste the rules below, and click <b>Publish</b>.</li>
+          <li>Click the ⚙️ next to "Project overview" → <b>Project settings</b>. Under <b>Your apps</b>, click the <b>&lt;/&gt;</b> (web) icon, type any nickname, and click <b>Register app</b>.</li>
+          <li>Copy the whole <code>firebaseConfig = { … }</code> block it shows.</li>
+          <li>In Stella's app, go to <b>Setup → Family sharing</b>, paste it, and type a <b>family code</b> that's hard to guess (e.g. <i>stella-oak-7731</i>). Tap <b>Connect</b>.</li>
+          <li>Tap <b>Share setup link</b> and send it to the family.</li>
+        </ol>
+        <p>Rules to paste in step 4:</p>
+        <pre>rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /families/{family}/{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre>
+        <p>Anyone with the setup link can see and add to Stella's data, so only send it to family. Everything you logged before connecting is uploaded automatically.</p>
+      </details>
+
+      <details id="help-backup"><summary>💾 Backup</summary>
+        <p><b>Setup → Export data</b> saves weights, walks, meals and settings to a file. <b>Import</b> loads one back. With family sharing on, everything is already stored safely online as well.</p>
+      </details>
+
+      <details id="help-trouble"><summary>🛠️ Something's not working</summary>
+        <ul>
+          <li><b>The walk map stopped drawing:</b> the screen probably turned off. Keep the app open and the screen on; for missed walks use the Google Maps import.</li>
+          <li><b>"Location" error:</b> allow location for the app. On Android: Settings → Apps → Chrome → Permissions → Location. On iPhone: Settings → Privacy → Location Services → Safari Websites → While Using.</li>
+          <li><b>I can't see other people's entries:</b> check the top of the app says "Shared with family". If not, open the setup link again.</li>
+          <li><b>The top says "Sync error":</b> check the Firestore rules were published (Family sharing, step 4).</li>
+          <li><b>The app looks out of date:</b> close it fully and reopen it. Updates load automatically.</li>
+        </ul>
+      </details>
     </div>
   </section>
 </main>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <button class="modal-x" id="modalX" aria-label="Close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
 
 <nav class="tabs">
   <button data-tab="home" class="active"><span>🏠</span>Home</button>
   <button data-tab="weight"><span>⚖️</span>Weight</button>
   <button data-tab="walks"><span>🦮</span>Walks</button>
+  <button data-tab="photos"><span>📷</span>Photos</button>
   <button data-tab="food"><span>🥣</span>Food</button>
   <button data-tab="settings"><span>⚙️</span>Setup</button>
 </nav>
