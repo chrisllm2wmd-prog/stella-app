@@ -21,7 +21,7 @@
   <img src="stella.jpg" alt="Stella" class="avatar dog-photo">
   <div>
     <h1>STELLA</h1>
-    <div class="title">Inter"Stella" Supernova · ESD</div>
+    <div class="title">Inter"Stella" Supernova</div>
     <div id="syncStatus" class="sync">On this phone only</div>
   </div>
   <button class="help-btn" data-tab="settings" aria-label="HQ settings">⚙</button>
@@ -67,9 +67,9 @@
       <div class="meter-ticks"><span>Fresh</span><span>Whiffy</span><span>Funky</span><span>Ripe</span><span>☣️</span></div>
       <div class="stink-level"><b id="stinkName">–</b><span id="stinkDays"></span></div>
       <p id="stinkQuip" class="quip"></p>
-      <button class="btn big" id="bathBtn">🛁 Log a bath (Operation Suds)</button>
+      <button class="btn big" id="bathBtn">🛁 Log a bath</button>
       <div class="row">
-        <button class="btn ghost" id="stinkIcs">📅 Stink reports to calendar</button>
+        <button class="btn ghost" id="stinkIcs">📅 Stink alerts</button>
         <button class="btn ghost" id="bathHist">🧾 Bath log</button>
       </div>
     </div>
@@ -103,12 +103,12 @@
     <div id="chonkWeight" class="chonk hidden"></div>
     <div class="card">
       <h2>Report for weigh-in</h2>
-      <div class="row">
-        <input id="wKg" type="number" step="0.1" min="1" max="40" inputmode="decimal" placeholder="10.3">
-        <span class="unit">kg</span>
-        <input id="wDate" type="date">
-        <button class="btn" id="wAdd">Save</button>
+      <div class="form-grid">
+        <label>Weight
+          <span class="suffix"><input id="wKg" type="number" step="0.1" min="1" max="40" inputmode="decimal" placeholder="10.3"><i>kg</i></span></label>
+        <label>Date <input id="wDate" type="date"></label>
       </div>
+      <button class="btn big" id="wAdd">Log weigh-in</button>
     </div>
     <div class="card">
       <h2>Weekly chonk report</h2>
@@ -118,8 +118,10 @@
     <div class="card">
       <h2>Reminders</h2>
       <p class="hint">Get a weekly "Weigh-in parade" reminder on your phone. It adds a repeating event (Sundays, 9am) to your phone's calendar, which works on Android and iPhone.</p>
-      <button class="btn" id="wIcs">📅 Add weekly reminder to calendar</button>
-      <button class="btn ghost" id="wNotif">🔔 Allow app notifications</button>
+      <div class="stack">
+        <button class="btn" id="wIcs">📅 Add weekly reminder to calendar</button>
+        <button class="btn ghost" id="wNotif">🔔 Allow app notifications</button>
+      </div>
       <p class="hint">App notifications also bring you the weekly 🪰 stink report, sent when you open the app.</p>
     </div>
     <div class="card">
@@ -160,11 +162,11 @@
     </div>
     <div class="card">
       <h2>Or add one manually</h2>
-      <div class="row">
-        <input id="mMin" type="number" min="1" inputmode="numeric" placeholder="Minutes">
-        <input id="mKm" type="number" step="0.1" min="0" inputmode="decimal" placeholder="km (optional)">
-        <button class="btn" id="mAdd">Save</button>
+      <div class="form-grid">
+        <label>Minutes <input id="mMin" type="number" min="1" inputmode="numeric" placeholder="30"></label>
+        <label>Distance (optional) <span class="suffix"><input id="mKm" type="number" step="0.1" min="0" inputmode="decimal" placeholder="2.0"><i>km</i></span></label>
       </div>
+      <button class="btn big" id="mAdd">Log patrol</button>
     </div>
     <div class="card">
       <h2>Import from Google Maps</h2>
@@ -272,23 +274,26 @@
     </div>
     <div class="card">
       <h2>Issue rations</h2>
-      <div class="row">
-        <input id="fLog" type="number" min="1" inputmode="numeric" placeholder="grams">
-        <button class="btn" id="fAdd">Save</button>
-        <button class="btn ghost" id="fMealBtn">+ 1 meal</button>
+      <button class="btn big" id="fMealBtn">🥣 Log 1 meal</button>
+      <div class="row inline-log">
+        <span class="hint">or exact amount:</span>
+        <span class="suffix"><input id="fLog" type="number" min="1" inputmode="numeric" placeholder="120"><i>g</i></span>
+        <button class="btn ghost" id="fAdd">Save</button>
       </div>
       <ul id="fList" class="list"></ul>
     </div>
     <div class="card">
       <h2>Her rations</h2>
-      <label>🥣 Kibble: James Wellbeloved lamb (kcal per 100 g)
-        <input id="sKcal" type="number" min="50" max="700" inputmode="numeric"></label>
-      <label>🍖 Wet topper: steamed lamb (kcal per 100 g)
-        <input id="sTopKcal" type="number" min="0" max="700" inputmode="numeric"></label>
+      <div class="form-grid">
+        <label>🥣 Kibble <small>James Wellbeloved lamb</small>
+          <span class="suffix"><input id="sKcal" type="number" min="50" max="700" inputmode="numeric"><i>kcal/100 g</i></span></label>
+        <label>🍖 Wet topper <small>steamed lamb</small>
+          <span class="suffix"><input id="sTopKcal" type="number" min="0" max="700" inputmode="numeric"><i>kcal/100 g</i></span></label>
+      </div>
       <label>Topper share of the bowl, by weight: <b id="sTopPctOut"></b>
         <input id="sTopPct" type="range" min="0" max="30" step="1"></label>
       <p class="hint">Set the topper to 0% for kibble only. If you change food, update the kcal from the bag.</p>
-      <label>Meals per day <input id="sMeals" type="number" min="1" max="6" inputmode="numeric"></label>
+      <label>Meals per day <input id="sMeals" type="number" min="1" max="6" inputmode="numeric" class="tiny"></label>
       <label>Lifestyle
         <select id="sFactor">
           <option value="1.0">Needs to lose weight (×1.0)</option>
@@ -308,12 +313,12 @@
       <h2>Your ID card</h2>
       <div class="me-row"><img id="meAvatar" class="me-av" alt=""><div><b id="meName"></b><small>Your photo and name go on everything you log.</small></div></div>
       <label>Name <input id="sName" placeholder="Your name (e.g. Dad)" maxlength="24"></label>
-      <label class="btn ghost">📷 Change my photo<input id="mePhotoIn" type="file" accept="image/*" hidden></label>
+      <label class="btn ghost fit">📷 Change my photo<input id="mePhotoIn" type="file" accept="image/*" hidden></label>
     </div>
     <div class="card">
       <h2>Stella's ID photo</h2>
       <div class="me-row"><img class="dog-photo me-av" src="stella.jpg" alt="Stella"><div><b>Inter"Stella" Supernova</b><small>Shows on her ID card and at the top of the app, for everyone.</small></div></div>
-      <label class="btn ghost">📷 Change Stella's photo<input class="dogPhotoIn" type="file" accept="image/*" hidden></label>
+      <label class="btn ghost fit">📷 Change Stella's photo<input class="dogPhotoIn" type="file" accept="image/*" hidden></label>
     </div>
     <div class="card">
       <h2>The unit</h2>
@@ -322,8 +327,11 @@
     </div>
     <div class="card">
       <h2>Stella</h2>
-      <label>Target weight (kg) <input id="sTarget" type="number" step="0.1" inputmode="decimal"></label>
-      <label>Birthday <input id="sBirth" type="date"></label>
+      <div class="form-grid">
+        <label>Target weight <span class="suffix"><input id="sTarget" type="number" step="0.1" inputmode="decimal" placeholder="none"><i>kg</i></span></label>
+        <label>Birthday <input id="sBirth" type="date"></label>
+      </div>
+      <p class="hint">With a target set, rations are worked out for her target weight whenever she's above it.</p>
     </div>
     <div class="card">
       <h2>Family sharing</h2>
@@ -398,11 +406,11 @@
           <li><b>Week 4, ☣️ Biohazard:</b> bath day!</li>
           <li><b>Week 5+, 💀 Code brown:</b> overdue. The flies have unionised.</li>
         </ul>
-        <p><b>After a bath:</b> tap <b>🛁 Log a bath (Operation Suds)</b>. The meter resets and the flies leave. Forgot to log one? Tap <b>🧾 Bath log</b> and pick the date.</p>
+        <p><b>After a bath:</b> tap <b>🛁 Log a bath</b>. The meter resets and the flies leave. Forgot to log one? Tap <b>🧾 Bath log</b> and pick the date.</p>
         <p><b>Weekly stink reports:</b></p>
         <ul>
           <li><b>In the app:</b> tap <b>🔔 Allow app notifications</b> (on the Weigh-in tab) and you'll get a stink report each week when you open the app.</li>
-          <li><b>In your calendar (works even if you don't open the app):</b> tap <b>📅 Stink reports to calendar</b> after each bath. It adds the 4 weekly reports for that month. If she gets a bath early, just delete the old ones from your calendar.</li>
+          <li><b>In your calendar (works even if you don't open the app):</b> tap <b>📅 Stink alerts</b> after each bath. It adds the 4 weekly reports for that month. If she gets a bath early, just delete the old ones from your calendar.</li>
         </ul>
       </details>
 

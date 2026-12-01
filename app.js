@@ -403,7 +403,7 @@ function renderStink() {
   }
 }
 $('bathBtn').onclick = () => {
-  if (!confirm('Confirm: Stella has been bathed today? 🛁')) return;
+  if (!confirm('Operation Suds: confirm Stella has been bathed today? 🛁')) return;
   addEntry({ type: 'bath', ts: Date.now() }); toast(pick(QUIPS.bath));
 };
 $('stinkIcs').onclick = () => {
@@ -994,7 +994,7 @@ function openSkill(id) {
     <div class="card"><h2>📝 Log a drill session</h2>
       <div class="form-grid">
         <label>Minutes <input id="skMin" type="number" min="1" value="5" inputmode="numeric"></label>
-        <label>How did it go? <select id="skMood"><option value="3">🤩 Nailed it</option><option value="2" selected>😐 Getting there</option><option value="1">😫 Hard work</option></select></label>
+        <label>How did it go? <select id="skMood"><option value="3">🤩 Great</option><option value="2" selected>😐 OK</option><option value="1">😫 Tough</option></select></label>
       </div>
       <input id="skNote" placeholder="Notes (optional), e.g. came from the kitchen 4 out of 5" maxlength="140">
       <button class="btn big" id="skLog">Log session</button>

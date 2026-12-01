@@ -310,3 +310,52 @@ h3.sub { font-family: var(--stencil); font-weight: 400; font-size: .95rem; lette
 .enlist-photo img { width: 100%; height: 100%; object-fit: cover; }
 .enlist-btns { justify-content: center; }
 .enlist .btn[disabled] { opacity: .45; box-shadow: none; cursor: not-allowed; }
+
+/* ---------- polish: form controls sized to what goes in them ---------- */
+input, select, textarea { width: 100%; }
+input[type=number] { width: 7rem; }
+input.tiny { width: 5rem; }
+input[type=date], input[type=datetime-local] { width: auto; max-width: 100%; }
+input:not([type]), input[type=text] { max-width: 26rem; }
+select { width: auto; max-width: 100%; padding-right: 32px; }
+input[type=range] { width: 100%; max-width: 26rem; display: block; }
+label { font-weight: 600; letter-spacing: .1px; }
+label small { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); }
+label > input, label > select, label > .suffix { margin-top: 5px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(232,100,27,.2); }
+
+/* number with a unit inside the box, e.g. [ 10.3   kg ] */
+.suffix { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
+.suffix input { padding-right: 2.6em; margin: 0; }
+.suffix i { position: absolute; right: 10px; font-style: normal; font-size: .78rem; font-weight: 600; color: var(--muted); pointer-events: none; white-space: nowrap; }
+.form-grid .suffix input[id=sKcal], .form-grid .suffix input[id=sTopKcal] { padding-right: 5.6em; }
+
+/* pairs of fields side by side, never stretched across a wide screen */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px 12px; max-width: 30rem; margin-bottom: 4px; }
+.form-grid label { margin-bottom: 0; }
+.form-grid input, .form-grid select, .form-grid .suffix { width: 100%; }
+.form-grid + .btn.big, .form-grid + .hint { margin-top: 10px; }
+
+/* rows: fixed-size controls keep their size, text boxes take the slack */
+.row input[type=number], .row .suffix { flex: 0 0 auto; min-width: 0; }
+.inline-log { margin-top: 10px; flex-wrap: nowrap; }
+.inline-log .hint { margin: 0; white-space: nowrap; }
+.inline-log .btn { margin: 0; }
+.stack { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.stack .btn { margin: 0; }
+.btn.big + .btn.big { margin-top: 8px; }
+.btn.fit { margin-top: 2px; }
+
+/* wide screens (tablets, desktop): keep the header and tab bar lined up with the content */
+.top { padding-left: max(16px, calc((100% - 640px) / 2 + 12px)); padding-right: max(16px, calc((100% - 640px) / 2 + 12px)); }
+.tabs { padding-left: max(0px, calc((100% - 640px) / 2)); padding-right: max(0px, calc((100% - 640px) / 2)); }
+label > input:not([type=checkbox]):not([type=range]), label > select { display: block; }
+label > .suffix { display: flex; width: fit-content; }
+.form-grid label > .suffix { width: 100%; }
+[hidden] { display: none !important; }
+.top .title, .top .sync { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top > div { min-width: 0; }
+.modal .row .btn, .stink .row .btn { flex: 1 1 0; text-align: center; margin: 0; }
+.modal .row, .stink .row { margin-top: 8px; }
+.stink .row { align-items: stretch; }
+.modal .row .btn, .stink .row .btn { white-space: nowrap; font-size: .9rem; padding-left: 8px; padding-right: 8px; }
