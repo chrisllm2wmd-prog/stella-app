@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f7a5a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stella">
+<title>Stella</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <img src="stella.jpg" alt="Stella" class="avatar">
+  <div>
+    <h1>STELLA</h1>
+    <div id="syncStatus" class="sync">On this phone only</div>
+  </div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="tab-home" class="tab active">
+    <div id="reminderBanner" class="banner hidden">
+      ⚖️ Time for Stella's weekly weigh-in! <button data-go="weight">Weigh now</button>
+    </div>
+    <div class="card hero">
+      <div class="stat-grid">
+        <div class="stat"><span class="ic">⚖️</span><span class="lbl">Weight</span><b id="hWeight">–</b><small id="hWeightAgo"></small></div>
+        <div class="stat"><span class="ic">🦮</span><span class="lbl">Walks this week</span><b id="hWalk">0 min</b><small id="hWalkKm"></small></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Food today</h2>
+      <div class="ring-row">
+        <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="50" class="ring-bg"/><circle cx="60" cy="60" r="50" class="ring-fg" id="hRing"/></svg>
+        <div class="ring-text"><b id="hFoodEaten">0 g</b><span>of <span id="hFoodTarget">–</span> g</span><small id="hFoodLeft"></small></div>
+      </div>
+      <button class="btn" data-go="food">Log a meal</button>
+    </div>
+    <div class="card">
+      <h2>Recent activity</h2>
+      <ul id="hRecent" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- WEIGHT -->
+  <section id="tab-weight" class="tab">
+    <div class="card">
+      <h2>Add weigh-in</h2>
+      <div class="row">
+        <input id="wKg" type="number" step="0.1" min="1" max="40" inputmode="decimal" placeholder="10.3">
+        <span class="unit">kg</span>
+        <input id="wDate" type="date">
+        <button class="btn" id="wAdd">Save</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Weekly weight</h2>
+      <div class="chart-box"><canvas id="wChart"></canvas></div>
+      <p class="hint" id="wTrend"></p>
+    </div>
+    <div class="card">
+      <h2>Reminders</h2>
+      <p class="hint">Get a weekly "Weigh Stella" reminder on your phone. It adds a repeating event (Sundays, 9am) to your phone's calendar, which works on Android and iPhone.</p>
+      <button class="btn" id="wIcs">📅 Add weekly reminder to calendar</button>
+      <button class="btn ghost" id="wNotif">🔔 Allow app notifications</button>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <ul id="wList" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- WALKS -->
+  <section id="tab-walks" class="tab">
+    <div class="card">
+      <h2>Track a walk</h2>
+      <div id="map" class="map"></div>
+      <div class="live">
+        <div><b id="liveTime">00:00</b><span>time</span></div>
+        <div><b id="liveKm">0.00</b><span>km</span></div>
+      </div>
+      <button class="btn big" id="walkBtn">▶ Start walk</button>
+      <p class="hint">Uses your phone's GPS. Keep the app open with the screen on while you walk; phones pause GPS for web apps when the screen is off.</p>
+    </div>
+    <div class="card">
+      <h2>Or add one manually</h2>
+      <div class="row">
+        <input id="mMin" type="number" min="1" inputmode="numeric" placeholder="Minutes">
+        <input id="mKm" type="number" step="0.1" min="0" inputmode="decimal" placeholder="km (optional)">
+        <button class="btn" id="mAdd">Save</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Minutes walked per week</h2>
+      <div class="chart-box"><canvas id="walkChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Walk history</h2>
+      <ul id="walkList" class="list"></ul>
+    </div>
+  </section>
+
+  <!-- FOOD -->
+  <section id="tab-food" class="tab">
+    <div class="card">
+      <h2>Daily food</h2>
+      <div class="food-big"><b id="fGrams">–</b><span>grams per day</span></div>
+      <div class="meals" id="fMeals"></div>
+      <div class="calc" id="fCalc"></div>
+    </div>
+    <div class="card">
+      <h2>Log a meal</h2>
+      <div class="row">
+        <input id="fLog" type="number" min="1" inputmode="numeric" placeholder="grams">
+        <button class="btn" id="fAdd">Save</button>
+        <button class="btn ghost" id="fMealBtn">+ 1 meal</button>
+      </div>
+      <ul id="fList" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>Her food</h2>
+      <label>Calories in her food (kcal per 100 g, printed on the bag)
+        <input id="sKcal" type="number" min="50" max="700" inputmode="numeric"></label>
+      <label>Meals per day <input id="sMeals" type="number" min="1" max="6" inputmode="numeric"></label>
+      <label>Lifestyle
+        <select id="sFactor">
+          <option value="1.0">Needs to lose weight (×1.0)</option>
+          <option value="1.4">Gaining / not very active (×1.4)</option>
+          <option value="1.6">Neutered adult (×1.6)</option>
+          <option value="1.8">Intact adult, not spayed (×1.8)</option>
+          <option value="2.0">Very active (×2.0)</option>
+        </select></label>
+      <p class="hint">French bulldogs put weight on easily. If her weekly graph keeps going up, drop one step. Always check with your vet.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="tab">
+    <div class="card">
+      <h2>Who's using this phone?</h2>
+      <input id="sName" placeholder="Your name (e.g. Dad)">
+      <p class="hint">Shown next to each entry so everyone sees who walked or fed her.</p>
+    </div>
+    <div class="card">
+      <h2>Stella</h2>
+      <label>Target weight (kg) <input id="sTarget" type="number" step="0.1" inputmode="decimal"></label>
+      <label>Birthday <input id="sBirth" type="date"></label>
+    </div>
+    <div class="card">
+      <h2>Family sharing</h2>
+      <p class="hint">Paste the Firebase config here (see SETUP.md). Do it on one phone, then tap <b>Share setup link</b> and send that link to the family. Opening it connects their phone too.</p>
+      <textarea id="sFb" rows="6" placeholder='{"apiKey":"...","projectId":"..."}'></textarea>
+      <label>Family code <input id="sFamily" placeholder="stella-family"></label>
+      <div class="row">
+        <button class="btn" id="sConnect">Connect</button>
+        <button class="btn ghost" id="sShare">Share setup link</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <div class="row">
+        <button class="btn ghost" id="sExport">Export data</button>
+        <label class="btn ghost">Import<input id="sImport" type="file" accept=".json" hidden></label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="home" class="active"><span>🏠</span>Home</button>
+  <button data-tab="weight"><span>⚖️</span>Weight</button>
+  <button data-tab="walks"><span>🦮</span>Walks</button>
+  <button data-tab="food"><span>🥣</span>Food</button>
+  <button data-tab="settings"><span>⚙️</span>Setup</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
