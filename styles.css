@@ -284,3 +284,29 @@ h3.sub { font-family: var(--stencil); font-weight: 400; font-size: .95rem; lette
 .cues td:first-child { white-space: nowrap; color: var(--orange-dark); }
 .sources { padding-left: 18px; margin: 0; font-size: .85rem; line-height: 1.6; }
 #drillSkill > .btn { margin-bottom: 10px; }
+
+/* ---------- the unit: avatars and enlistment ---------- */
+.av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--green); }
+.av.sm { width: 22px; height: 22px; vertical-align: middle; border-width: 1px; }
+.av-none { display: inline-grid; place-items: center; background: var(--green-dark); color: var(--cream); font-weight: 700; font-size: .8rem; }
+.id-photo { cursor: pointer; }
+.id-edit { position: absolute; right: -6px; bottom: -6px; z-index: 4; background: var(--orange); border-radius: 50%; width: 28px; height: 28px;
+  display: grid; place-items: center; font-size: .85rem; box-shadow: 0 2px 0 var(--orange-dark); }
+.me-row { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.me-row small { display: block; color: var(--muted); font-size: .8rem; }
+.me-av { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid var(--orange); flex: none; background: var(--sage-soft); }
+.unit { display: flex; flex-wrap: wrap; gap: 12px; }
+.unit-m { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; text-align: center; font-size: .78rem; font-weight: 600; }
+.unit-m img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2px solid var(--green); }
+.enlist { position: fixed; inset: 0; z-index: 2000; background: rgba(30,36,16,.92); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.enlist-box { background: var(--card); border-radius: 8px; border-top: 6px solid var(--orange); padding: 22px 18px; max-width: 420px; width: 100%; position: relative;
+  box-shadow: 0 10px 40px rgba(0,0,0,.5); max-height: 100%; overflow-y: auto; }
+.enlist-box p { line-height: 1.45; font-size: .93rem; }
+.enlist-box h2 { padding-right: 70px; }
+.stamp { position: absolute; top: 14px; right: 8px; transform: rotate(12deg); border: 3px solid #b3261e; color: #b3261e; font-family: var(--stencil);
+  padding: 2px 8px; font-size: .75rem; letter-spacing: 1px; text-transform: uppercase; opacity: .85; border-radius: 4px; }
+.enlist-photo { width: 120px; height: 120px; border-radius: 50%; margin: 8px auto 12px; border: 4px dashed var(--orange); display: grid; place-items: center;
+  overflow: hidden; background: var(--sage-soft); font-size: 2.4rem; }
+.enlist-photo img { width: 100%; height: 100%; object-fit: cover; }
+.enlist-btns { justify-content: center; }
+.enlist .btn[disabled] { opacity: .45; box-shadow: none; cursor: not-allowed; }

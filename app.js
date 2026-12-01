@@ -39,6 +39,9 @@ const DEFAULTS = { kcal: 364, topperKcal: 191, topperPct: 12, meals: 2, factor: 
 let settings = Object.assign({}, DEFAULTS, load('stella.settings', {}));
 let entries = load('stella.entries', {});           // id -> entry
 let me = load('stella.name', '');
+let meId = load('stella.meId', '');
+let members = load('stella.members', {});        // the unit: id -> { id, name, photo, ts }
+let dogPhoto = load('stella.dogPhoto', '');      // Stella's ID photo (data URL), '' = the default
 let fb = null;                                     // { db, famRef } when connected
 let photos = {};                                   // id -> { id, ts, by, caption, walkId, lat, lng, thumb }
 let photoFilter = 'all';
@@ -75,7 +78,7 @@ function pushEntry(e) {
   catch (err) { toast('Sync failed: ' + err.message); }
 }
 function addEntry(e) {
-  e.id = e.id || uid(); e.by = e.by || me || 'Someone';
+  e.id = e.id || uid(); e.by = e.by || me || 'Someone'; if (!e.byId && meId && e.by === me) e.byId = meId;
   entries[e.id] = e; save('stella.entries', entries);
   try { render(); } catch (err) { console.error(err); }
   pushEntry(e);
@@ -193,7 +196,7 @@ function renderWalkChart() {
 
 // ---------- render ----------
 function li(e, text, extra = '') {
-  return `<li><span class="what">${text}<span class="who">${fmtDate(e.ts)} · ${fmtTime(e.ts)} · ${esc(e.by)}</span></span>${extra}<button class="del" data-del="${esc(e.id)}" aria-label="Delete">✕</button></li>`;
+  return `<li>${avatarHtml(e)}<span class="what">${text}<span class="who">${fmtDate(e.ts)} · ${fmtTime(e.ts)} · ${esc(e.by)}</span></span>${extra}<button class="del" data-del="${esc(e.id)}" aria-label="Delete">✕</button></li>`;
 }
 function mapsLink(route) {
   if (!route || route.length < 2) return '';
@@ -230,7 +233,7 @@ function render() {
 
   // home
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const steps = [installed, !!me, !!load('stella.fb', null)];
+  const steps = [installed, !!(me && members[meId] && members[meId].photo), !!load('stella.fb', null)];
   ['wsInstall', 'wsName', 'wsShare'].forEach((id, i) => $(id).classList.toggle('done', steps[i]));
   $('welcome').classList.toggle('hidden', load('stella.welcomeHidden', false) || steps.every(Boolean));
   $('reminderBanner').classList.toggle('hidden', !overdue);
@@ -769,7 +772,7 @@ async function addPhotos(files, extra = {}) {
       if (full.length > 900000) full = shrink(img, 1200, 0.7);   // stay well under Firestore's 1 MB per item
       const fresh = Math.abs(Date.now() - file.lastModified) < 5 * 60000;
       const meta = Object.assign({ id: uid(), ts: !extra.walkId && file.lastModified && !fresh ? file.lastModified : Date.now(),
-        by: me || 'Someone', caption: '', thumb: shrink(img, 360, 0.72) }, extra);
+        by: me || 'Someone', byId: meId, caption: '', thumb: shrink(img, 360, 0.72) }, extra);
       URL.revokeObjectURL(img.src);
       photos[meta.id] = meta;
       await idb.put('photos', meta.id, meta); await idb.put('full', meta.id, full);
@@ -812,7 +815,7 @@ function renderPhotos() {
   $('phGrid').innerHTML = html || `<div class="card"><p class="hint">${photoFilter === 'walks' ? 'No walk photos yet. Tap 📷 while tracking a walk.' : 'No photos yet. Add the first one above!'}</p></div>`;
   $('phCount').textContent = all.length ? `${all.length} photo${all.length === 1 ? '' : 's'}` : '';
   $('hPhotos').innerHTML = all.slice(0, 10).map(thumbBtn).join('') ||
-    '<p class="hint">No photos yet. Add some in the <b>📷 Photos</b> tab or while on a walk.</p>';
+    '<p class="hint">No photos yet. Add some in the <b>📷 Recon</b> tab or while on a walk.</p>';
 }
 $('phCam').onchange = $('phPick').onchange = async ev => { const f = [...ev.target.files]; ev.target.value = ''; if (f.length) await addPhotos(f); };
 
@@ -834,7 +837,7 @@ async function openPhoto(id) {
   const w = p.walkId && entries[p.walkId];
   openModal(`<img id="pvImg" class="pv-img" src="${esc(p.thumb)}" alt="Photo of Stella">
     <input id="pvCap" class="pv-cap" placeholder="Add a caption…" value="${esc(p.caption)}">
-    <p class="hint">${new Date(p.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${fmtTime(p.ts)} · added by ${esc(p.by)}</p>
+    <p class="hint">${new Date(p.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })} · ${fmtTime(p.ts)} · added by ${avatarHtml(p, 'av sm')} ${esc(p.by)}</p>
     ${w ? `<button class="btn ghost" data-walk="${esc(w.id)}">🦮 See this walk (${fmtDate(w.ts)}, ${w.minutes} min)</button>` : ''}
     <div class="row"><button class="btn" id="pvShare">⬇ Save / share</button><button class="btn ghost danger" id="pvDel">Delete</button></div>`);
   $('pvCap').onchange = () => { updatePhoto(id, { caption: $('pvCap').value.trim() }); toast('Caption saved'); };
@@ -1046,7 +1049,12 @@ function fillSettings() {
 $('sTopPct').oninput = () => { $('sTopPctOut').textContent = $('sTopPct').value + '%'; settings.topperPct = $('sTopPct').value; render(); };
 [['sKcal', 'kcal'], ['sTopKcal', 'topperKcal'], ['sTopPct', 'topperPct'], ['sMeals', 'meals'], ['sFactor', 'factor'], ['sTarget', 'target'], ['sBirth', 'birth']].forEach(([id, key]) =>
   $(id).onchange = () => { settings[key] = $(id).value; saveSettings(); });
-$('sName').onchange = () => { me = $('sName').value.trim(); save('stella.name', me); toast('Hi ' + (me || 'there') + '!'); };
+$('sName').onchange = () => {
+  const n = $('sName').value.trim(); if (!n) { $('sName').value = me; return toast('A soldier needs a name'); }
+  me = n; save('stella.name', me);
+  if (meId && members[meId]) saveMember(Object.assign({}, members[meId], { name: me, ts: Date.now() }));
+  toast('Name changed. HQ has updated your file, ' + me + '.');
+};
 
 $('sExport').onclick = () => {
   const a = document.createElement('a');
@@ -1131,6 +1139,18 @@ async function connect(cfg) {
       Object.values(remote).forEach(p => { const l = photos[p.id]; if (!l || l.caption !== p.caption) idb.put('photos', p.id, p); });
       photos = remote; renderPhotos(); render();
     });
+    // The unit (family members and their ID photos) and Stella's photo.
+    if (meId && members[meId]) famRef.collection('members').doc(meId).set(members[meId]).catch(() => {});
+    if (dogPhoto && !load('stella.dogPhotoSynced.' + cfg.family, false)) {
+      famRef.collection('meta').doc('stella').set({ photo: dogPhoto, ts: Date.now(), by: me }).then(() => save('stella.dogPhotoSynced.' + cfg.family, true)).catch(() => {});
+    }
+    famRef.collection('members').onSnapshot(snap => {
+      snap.forEach(d => { members[d.id] = d.data(); });
+      save('stella.members', members); renderUnit(); render(); checkEnlist();
+    });
+    famRef.collection('meta').doc('stella').onSnapshot(d => {
+      const p = d.data()?.photo; if (p && p !== dogPhoto) { dogPhoto = p; save('stella.dogPhoto', p); applyDogPhoto(); }
+    });
     famRef.onSnapshot(d => { const s = d.data()?.settings; if (s) { settings = Object.assign({}, DEFAULTS, s); save('stella.settings', settings); fillSettings(); render(); } });
     status.textContent = `Shared with family · ${cfg.family}`; status.classList.add('on');
   } catch (err) {
@@ -1157,6 +1177,94 @@ $('sShare').onclick = async () => {
   try { await navigator.clipboard.writeText(link); toast('Link copied. Send it to the family'); } catch { prompt('Copy this link:', link); }
 };
 
+// ---------- the unit: everyone's ID photo, and Stella's ----------
+const slug = s => String(s || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'recruit';
+function memberFor(e) {
+  if (e.byId && members[e.byId]) return members[e.byId];
+  const n = String(e.by || '').toLowerCase();
+  return Object.values(members).find(m => m.name && m.name.toLowerCase() === n);
+}
+function avatarHtml(e, cls = 'av') {
+  const m = memberFor(e);
+  if (m && m.photo) return `<img class="${cls}" src="${esc(m.photo)}" alt="${esc(m.name)}">`;
+  return `<span class="${cls} av-none">${esc(String(e.by || '?').trim().slice(0, 1).toUpperCase() || '?')}</span>`;
+}
+// Square, centre-cropped photo, small enough to sync cheaply.
+async function squarePhoto(file, size, q) {
+  const img = await readImage(file);
+  const s = Math.min(img.naturalWidth, img.naturalHeight);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  c.getContext('2d').drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, size, size);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL('image/jpeg', q);
+}
+function saveMember(m) {
+  members[m.id] = m; save('stella.members', members);
+  if (fb) { try { fb.famRef.collection('members').doc(m.id).set(m).catch(() => {}); } catch {} }
+  renderUnit(); render();
+}
+function applyDogPhoto() { document.querySelectorAll('.dog-photo').forEach(i => { i.src = dogPhoto || 'stella.jpg'; }); }
+function renderUnit() {
+  const mine = members[meId];
+  if ($('meAvatar')) { $('meAvatar').src = (mine && mine.photo) || 'stella.jpg'; $('meName').textContent = me || 'Unknown recruit'; }
+  if ($('unitList')) $('unitList').innerHTML = Object.values(members).sort((a, b) => a.name.localeCompare(b.name)).map(m =>
+    `<div class="unit-m"><img src="${esc(m.photo || 'stella.jpg')}" alt=""><span>${esc(m.name)}${m.id === meId ? ' (you)' : ''}</span></div>`).join('') ||
+    '<p class="hint">No one yet.</p>';
+}
+document.querySelectorAll('.dogPhotoIn').forEach(inp => inp.onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    dogPhoto = await squarePhoto(f, 480, 0.82); save('stella.dogPhoto', dogPhoto); applyDogPhoto();
+    if (fb) { try { fb.famRef.collection('meta').doc('stella').set({ photo: dogPhoto, ts: Date.now(), by: me }).catch(() => {}); } catch {} }
+    toast("📸 New ID photo filed. Looking sharp, Stella.");
+  } catch { toast("Couldn't read that photo"); }
+});
+$('mePhotoIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const photo = await squarePhoto(f, 200, 0.78);
+    if (!meId) { meId = slug(me); save('stella.meId', meId); }
+    saveMember(Object.assign({ id: meId, name: me }, members[meId], { photo, ts: Date.now() }));
+    toast('📸 New ID photo filed. Very handsome. Very official.');
+  } catch { toast("Couldn't read that photo"); }
+};
+
+// Enlistment orders: everyone must report with a name AND a photo. There is no way out.
+let enPhoto = '';
+function checkEnlist() {
+  if (!meId && me && members[slug(me)]) { meId = slug(me); save('stella.meId', meId); }
+  const ok = me && meId && members[meId] && members[meId].photo;
+  if (ok) { if (!$('enlist').classList.contains('hidden')) { $('enlist').classList.add('hidden'); document.body.style.overflow = ''; } return; }
+  if (!$('enlist').classList.contains('hidden')) return;
+  $('enName').value = me || '';
+  $('enlist').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  enCheck();
+}
+function enCheck() {
+  const n = $('enName').value.trim();
+  $('enGo').disabled = !(n && enPhoto);
+  $('enHint').textContent = !enPhoto && !n ? 'Photo and name both required. Stella is watching.'
+    : !enPhoto ? 'Now the ID photo, soldier. A selfie will do.' : !n ? 'And your name. We need to know who to blame.' : 'Looking good. Report for duty!';
+}
+$('enName').oninput = enCheck;
+$('enCam').onchange = $('enPick').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    enPhoto = await squarePhoto(f, 200, 0.78);
+    $('enPreview').src = enPhoto; $('enPreview').classList.remove('hidden'); $('enPh').classList.add('hidden');
+  } catch { toast("Couldn't read that photo. Try another"); }
+  enCheck();
+};
+$('enGo').onclick = () => {
+  const name = $('enName').value.trim(); if (!name || !enPhoto) return;
+  me = name; save('stella.name', me);
+  if (!meId) { meId = slug(name); save('stella.meId', meId); }
+  saveMember({ id: meId, name, photo: enPhoto, ts: Date.now() });
+  fillSettings();
+  $('enlist').classList.add('hidden'); document.body.style.overflow = '';
+  toast(`🎖️ Welcome to the unit, ${name}. Stella will see you now.`);
+};
+
 // ---------- boot ----------
 if (location.hash.startsWith('#join=') || location.hash.startsWith('#setup=')) {
   try {
@@ -1165,12 +1273,12 @@ if (location.hash.startsWith('#join=') || location.hash.startsWith('#setup=')) {
       : cleanFamily(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7))))).family);
     if (family.length >= 8) {
       save('stella.fb', { family });
-      setTimeout(() => { toast('🎖️ Welcome to the unit!'); if (!me) { showTab('settings'); setTimeout(() => $('sName').focus(), 300); } }, 1500);
+      setTimeout(() => toast('🎖️ Welcome to the unit!'), 1500);
     }
   } catch {}
   history.replaceState(null, '', location.pathname);
 }
-fillSettings(); render(); renderPhotos();
+fillSettings(); applyDogPhoto(); renderUnit(); render(); renderPhotos(); checkEnlist();
 if (walk) {
   // A patrol was running when the app closed: carry on where it left off.
   if (!walk.mode) walk.mode = 'gps';
@@ -1186,13 +1294,12 @@ idb.all('photos').catch(() => []).then(list => {
   const saved = load('stella.fb', null); if (saved) connect(saved);
 });
 // ---------- "new orders from HQ": what's new after an update ----------
-const APP_VERSION = '2026.12.01-8';
+const APP_VERSION = '2026.12.01-9';
 const WHATS_NEW = [
-  "<b>🎯 Boot camp is open!</b> A new Drill tab for training a recruit with, let's say, <i>selective hearing</i>.",
-  "<b>Pick a skill:</b> respond to her name, come when called, lie down, or stay calm when dogs sneak up.",
-  "<b>Each skill has</b> step-by-step instructions in 4 training styles (lure, capture, shaping or games), goals to tick off, top tips, and things to avoid.",
-  "<b>Log drill sessions</b> so everyone can see what's been practised. And agree the family cue words, so she hears the same thing from all of you.",
-  "<b>⚙ HQ moved</b> to the top right to make room. Same settings, new bunker.",
+  "<b>📋 Enlistment orders:</b> every recruit must now report with a name and an ID photo. No photo, no entry. Non-negotiable.",
+  "<b>Your face on everything you log:</b> weigh-ins, patrols, rations, baths, drills and photos. No more \"who fed her twice?\" mysteries.",
+  "<b>Stella's photo can be changed:</b> tap the 📷 on her ID card (or go to ⚙ HQ). The whole unit sees the new one.",
+  "<b>The unit:</b> see everyone who's reported for duty in ⚙ HQ.",
 ];
 function showWhatsNew() {
   openModal(`<h2>📯 New orders from HQ</h2>

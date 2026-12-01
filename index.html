@@ -18,7 +18,7 @@
 </head>
 <body>
 <header class="top">
-  <img src="stella.jpg" alt="Stella" class="avatar">
+  <img src="stella.jpg" alt="Stella" class="avatar dog-photo">
   <div>
     <h1>STELLA</h1>
     <div class="title">Inter"Stella" Supernova · ESD</div>
@@ -36,7 +36,7 @@
       <p class="hint">Three quick steps on each phone:</p>
       <ol class="steps">
         <li id="wsInstall"><b>Put the app on your home screen</b><span>So it opens like a normal app. <a href="#" data-help="install">Show me how</a></span></li>
-        <li id="wsName"><b>Type your name</b><span>So the family can see who logged what. <a href="#" data-go-settings>Go to HQ</a></span></li>
+        <li id="wsName"><b>Report for duty</b><span>Your name and ID photo, so the family can see who logged what.</span></li>
         <li id="wsShare"><b>Join the family</b><span>Open the family link someone sent you (WhatsApp, text…). <a href="#" data-help="sharing">Show me how</a></span></li>
       </ol>
       <button class="btn ghost" id="welcomeHide">Hide this</button>
@@ -49,7 +49,7 @@
     <div class="card idcard">
       <div class="id-top"><span>K9 Service Record</span><span>ESD-0001</span></div>
       <div class="id-body">
-        <div class="id-photo"><img src="stella.jpg" alt="Stella"><div id="avatarFlies" class="flies"></div></div>
+        <label class="id-photo" title="Change Stella's photo"><img src="stella.jpg" alt="Stella" class="dog-photo"><div id="avatarFlies" class="flies"></div><span class="id-edit">📷</span><input class="dogPhotoIn" type="file" accept="image/*" hidden></label>
         <div class="id-info">
           <b class="id-name">Inter"Stella" Supernova</b>
           <div class="id-row"><span>Call sign</span>Stella</div>
@@ -305,9 +305,20 @@
   <section id="tab-settings" class="tab">
     <button class="help-link" data-help="start">ⓘ Full help guide</button>
     <div class="card">
-      <h2>Identify yourself, soldier</h2>
-      <input id="sName" placeholder="Your name (e.g. Dad)">
-      <p class="hint">Shown next to each entry so everyone sees who walked or fed her.</p>
+      <h2>Your ID card</h2>
+      <div class="me-row"><img id="meAvatar" class="me-av" alt=""><div><b id="meName"></b><small>Your photo and name go on everything you log.</small></div></div>
+      <label>Name <input id="sName" placeholder="Your name (e.g. Dad)" maxlength="24"></label>
+      <label class="btn ghost">📷 Change my photo<input id="mePhotoIn" type="file" accept="image/*" hidden></label>
+    </div>
+    <div class="card">
+      <h2>Stella's ID photo</h2>
+      <div class="me-row"><img class="dog-photo me-av" src="stella.jpg" alt="Stella"><div><b>Inter"Stella" Supernova</b><small>Shows on her ID card and at the top of the app, for everyone.</small></div></div>
+      <label class="btn ghost">📷 Change Stella's photo<input class="dogPhotoIn" type="file" accept="image/*" hidden></label>
+    </div>
+    <div class="card">
+      <h2>The unit</h2>
+      <p class="hint">Everyone who has reported for duty.</p>
+      <div id="unitList" class="unit"></div>
     </div>
     <div class="card">
       <h2>Stella</h2>
@@ -344,7 +355,7 @@
       <details id="help-start"><summary>👋 Getting started</summary>
         <ol>
           <li><b>Put the app on your home screen</b> (see "Installing on your phone" below).</li>
-          <li>Tap <b>⚙ HQ</b> (top right) and type your name. Everything you log is labelled with it.</li>
+          <li><b>Report for duty:</b> the first time you open the app, the <b>Enlistment orders</b> page asks for your name and an ID photo (a selfie is fine). It can't be skipped. Your photo and name then appear on everything you log. Change them any time in <b>⚙ HQ</b>.</li>
           <li><b>Join the family:</b> open the setup link someone sent you (WhatsApp, text, etc.). The top of the app then says <i>"Shared with family"</i>. If you're the first person, see "Family sharing" below.</li>
         </ol>
         <p>The tabs along the bottom are <b>Base</b> (today at a glance), <b>Weigh-in</b>, <b>Patrols</b>, <b>Drill</b> (training), <b>Recon</b> (photos) and <b>Rations</b>. <b>HQ</b> (settings) is the <b>⚙</b> at the top right, and the <b>?</b> next to it always brings you back here.</p>
@@ -534,6 +545,22 @@
     </div>
   </section>
 </main>
+
+<div id="enlist" class="enlist hidden" role="dialog" aria-modal="true" aria-labelledby="enTitle">
+  <div class="enlist-box">
+    <div class="stamp">Official orders</div>
+    <h2 id="enTitle">📋 Enlistment orders</h2>
+    <p>By order of <b>Inter"Stella" Supernova</b>, Emotional Support Dog 1st Class: every member of this unit must report with a <b>name</b> and an <b>ID photo</b>. No photo, no entry. This is not optional, soldier.</p>
+    <div class="enlist-photo"><img id="enPreview" alt="" class="hidden"><span id="enPh">📷</span></div>
+    <div class="row enlist-btns">
+      <label class="btn">🤳 Take a selfie<input id="enCam" type="file" accept="image/*" capture="user" hidden></label>
+      <label class="btn ghost">🖼️ Choose a photo<input id="enPick" type="file" accept="image/*" hidden></label>
+    </div>
+    <label>Name (rank and serial number optional) <input id="enName" maxlength="24" placeholder="e.g. Dad" autocomplete="given-name"></label>
+    <button class="btn big" id="enGo" disabled>🎖️ Report for duty</button>
+    <p class="hint" id="enHint">Photo and name both required. Stella is watching.</p>
+  </div>
+</div>
 
 <div id="modal" class="modal hidden">
   <div class="modal-box">
