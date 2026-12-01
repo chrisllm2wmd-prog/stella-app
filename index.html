@@ -24,6 +24,7 @@
     <div class="title">Inter"Stella" Supernova · ESD</div>
     <div id="syncStatus" class="sync">On this phone only</div>
   </div>
+  <button class="help-btn" data-tab="settings" aria-label="HQ settings">⚙</button>
   <button class="help-btn" data-help="start" aria-label="Help">?</button>
 </header>
 
@@ -206,6 +207,41 @@
   </section>
 
   <!-- FOOD -->
+  <!-- DRILL (training) -->
+  <section id="tab-drill" class="tab">
+    <button class="help-link" data-help="drill">ⓘ How boot camp works</button>
+    <div id="drillHome">
+      <div class="card">
+        <h2>🎯 Boot camp</h2>
+        <p class="hint">Recruit Stella has, let's say, <i>selective hearing</i>. Pick a skill to work on, choose a training style that suits you, follow the steps, and tick off the goals as she gets them. Powered by tiny pieces of dried salmon.</p>
+        <div class="badges" id="drillBadges"></div>
+      </div>
+      <div class="card">
+        <h2>Pick a skill to work on</h2>
+        <div id="skillGrid" class="skill-grid"></div>
+      </div>
+      <div class="card">
+        <h2>📋 Rules of engagement</h2>
+        <ul class="tips" id="drillRules"></ul>
+      </div>
+      <div class="card">
+        <h2>🗣️ Family cue words</h2>
+        <p class="hint">Everyone uses the same words, or she'll never know what anyone means.</p>
+        <table class="cues" id="drillCues"></table>
+      </div>
+      <div class="card">
+        <h2>Training log</h2>
+        <ul id="drillLog" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2>Where the advice comes from</h2>
+        <p class="hint">Written from reward-based guidance by UK and international dog charities and kennel clubs, adapted for a French bulldog. If training gets tricky, a qualified reward-based trainer is worth every penny.</p>
+        <ul class="sources" id="drillSources"></ul>
+      </div>
+    </div>
+    <div id="drillSkill" class="hidden"></div>
+  </section>
+
   <!-- PHOTOS -->
   <section id="tab-photos" class="tab">
     <button class="help-link" data-help="photos">ⓘ How recon photos work</button>
@@ -308,10 +344,10 @@
       <details id="help-start"><summary>👋 Getting started</summary>
         <ol>
           <li><b>Put the app on your home screen</b> (see "Installing on your phone" below).</li>
-          <li>Go to <b>⚙️ HQ</b> and type your name. Everything you log is labelled with it.</li>
+          <li>Tap <b>⚙ HQ</b> (top right) and type your name. Everything you log is labelled with it.</li>
           <li><b>Join the family:</b> open the setup link someone sent you (WhatsApp, text, etc.). The top of the app then says <i>"Shared with family"</i>. If you're the first person, see "Family sharing" below.</li>
         </ol>
-        <p>The app has five tabs along the bottom: <b>Base</b> (today at a glance), <b>Weigh-in</b>, <b>Patrols</b>, <b>Recon</b> and <b>Rations</b>, plus <b>HQ</b>. The <b>?</b> at the top right always brings you back here.</p>
+        <p>The tabs along the bottom are <b>Base</b> (today at a glance), <b>Weigh-in</b>, <b>Patrols</b>, <b>Drill</b> (training), <b>Recon</b> (photos) and <b>Rations</b>. <b>HQ</b> (settings) is the <b>⚙</b> at the top right, and the <b>?</b> next to it always brings you back here.</p>
       </details>
 
       <details id="help-install"><summary>📲 Installing on your phone</summary>
@@ -422,6 +458,27 @@
         <p>Walks you already imported or tracked are greyed out, so importing the same file twice is safe. Car, bus and very short trips are left out automatically.</p>
       </details>
 
+      <details id="help-drill"><summary>🎯 Boot camp (training)</summary>
+        <p>The <b>Drill</b> tab helps the whole family train Stella the same way.</p>
+        <ol>
+          <li><b>Pick a skill</b>: respond to her name, come when called, lie down, or calm when dogs sneak up. Start with <b>her name</b>, because recall builds on it.</li>
+          <li><b>Choose a style</b> that suits you:
+            <ul>
+              <li><b>🍣 Lure & reward:</b> guide her with salmon. Quick to start.</li>
+              <li><b>📸 Capture it:</b> wait for her to do it, then reward. No pressure.</li>
+              <li><b>👣 Marker & shaping:</b> reward small steps towards the goal.</li>
+              <li><b>🎲 Games:</b> fun family games.</li>
+            </ul>
+            The steps change to match. You can switch styles any time; the family shares the choice.</li>
+          <li><b>Follow the steps</b> in short sessions: 3 to 5 minutes, 2 or 3 times a day, before meals, somewhere cool.</li>
+          <li><b>Tick off goals</b> when she gets one right about 8 times out of 10. The next goal is highlighted in orange. Tap a ticked goal to untick it.</li>
+          <li><b>Log the session</b> (minutes, how it went, a note) so everyone can see what's been practised.</li>
+        </ol>
+        <p><b>Treats:</b> tiny pieces of dried salmon, pea-sized or smaller. They count towards her daily treat allowance (see Rations), so trim her dinner a little on big training days.</p>
+        <p><b>Cue words:</b> agree the family words on the Drill tab and stick to them. "Yes!" means a treat is coming.</p>
+        <p>The tips come from reward-based advice by Dogs Trust, the Kennel Club, Battersea, the RSPCA, the AKC and others (links at the bottom of the Drill tab). If something isn't working, or she ever reacts badly to dogs, a qualified reward-based trainer or behaviourist is the next step.</p>
+      </details>
+
       <details id="help-photos"><summary>📷 Photos</summary>
         <ul>
           <li><b>Recon tab:</b> tap <b>Take photo</b> to use the camera, or <b>Add from gallery</b> to pick several at once.</li>
@@ -491,13 +548,14 @@
   <button data-tab="walks"><span>🦮</span>Patrols</button>
   <button data-tab="photos"><span>📷</span>Recon</button>
   <button data-tab="food"><span>🥣</span>Rations</button>
-  <button data-tab="settings"><span>⚙️</span>HQ</button>
+  <button data-tab="drill"><span>🎯</span>Drill</button>
 </nav>
 
 <div id="toast" class="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="training.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

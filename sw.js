@@ -1,6 +1,6 @@
 // Stella service worker: makes the app installable and usable offline.
-const CACHE = 'stella-v8';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.json',
+const CACHE = 'stella-v9';
+const SHELL = ['./', 'index.html', 'styles.css', 'training.js', 'app.js', 'manifest.json',
   'stella.jpg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

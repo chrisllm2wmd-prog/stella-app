@@ -252,10 +252,10 @@ function render() {
   const ring = $('hRing');
   ring.style.strokeDashoffset = 314.16 * (1 - Math.min(eaten / target, 1));
   ring.classList.toggle('over', left < 0);
-  const recent = Object.values(entries).filter(e => e.type !== 'route').sort((a, b) => b.ts - a.ts).slice(0, 6);
+  const recent = Object.values(entries).filter(e => e.type !== 'route' && e.type !== 'train').sort((a, b) => b.ts - a.ts).slice(0, 6);
   $('hRecent').innerHTML = recent.map(e =>
     e.type === 'weight' ? li(e, `⚖️ Weighed <b>${e.kg.toFixed(1)} kg</b>`) :
-    e.type === 'walk' ? li(e, walkText(e)) : e.type === 'bath' ? li(e, '🛁 <b>Bath</b>: Operation Suds complete') : li(e, `🥣 Ate <b>${e.grams} g</b>`)).join('') || '<li>Nothing yet.</li>';
+    e.type === 'walk' ? li(e, walkText(e)) : e.type === 'bath' ? li(e, '🛁 <b>Bath</b>: Operation Suds complete') : e.type === 'session' ? sessLi(e) : li(e, `🥣 Ate <b>${e.grams} g</b>`)).join('') || '<li>Nothing yet.</li>';
 
   // weight
   $('wList').innerHTML = weights.map(w => li(w, `<b>${w.kg.toFixed(1)} kg</b>`)).join('');
@@ -292,6 +292,7 @@ function render() {
     Treats count too: keep them under ~${Math.round(plan.mer * 0.1)} kcal a day (10%).`;
   $('fList').innerHTML = meals.filter(m => m.ts >= startOfDay()).map(m => li(m, `🥣 <b>${m.grams} g</b>`)).join('') || '<li>No meals logged today.</li>';
 
+  try { renderDrill(); } catch (err) { console.error(err); }
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delEntry(b.dataset.del));
   const active = document.querySelector('.tab.active').id;
   if (active === 'tab-weight') renderWeightChart();
@@ -939,6 +940,94 @@ function openLogRoute(id) {
   };
 }
 
+// ---------- boot camp (training) ----------
+const T = window.TRAINING;
+let drillSkill = null;   // skill open in the Drill tab, or null for the overview
+const trainProg = id => entries['train-' + id] || { done: [] };
+const DEFAULT_STYLE = { name: 'games', recall: 'games', down: 'lure', surprise: 'games' };
+const skillStyle = id => (settings.trainStyle && settings.trainStyle[id]) || DEFAULT_STYLE[id] || 'lure';
+const MOODS = { 1: '😫 Hard work', 2: '😐 Getting there', 3: '🤩 Nailed it' };
+const DRILL_QUIPS = ['Drill logged. Drop and give me 20… salmon pieces.', 'Session logged. Good effort, recruit.',
+  'Logged. She may not have listened, but YOU did great.', 'Logged. Selective hearing: slightly less selective.'];
+const GOAL_QUIPS = ['🎖️ Goal passed! Outstanding, soldier.', '🎖️ Objective secured. Salmon rations authorised.', '🎖️ Box ticked. HQ is mildly impressed.'];
+const sessionsFor = id => list('session').filter(s => !id || s.skill === id);
+function sessLi(x) {
+  const s = T && T.skills.find(k => k.id === x.skill);
+  return li(x, `🎯 <b>${esc(s ? s.name : x.skill)}</b> · ${x.mins} min · ${MOODS[x.mood] || ''}${x.note ? `<span class="who">“${esc(x.note)}”</span>` : ''}`);
+}
+function renderDrill() {
+  if (!T) return;
+  $('drillBadges').innerHTML = T.badges.map(b => `<div class="badge"><span>${b.icon}</span><div><b>🏅 ${esc(b.name)}</b><small>${esc(b.note)}</small></div></div>`).join('');
+  $('skillGrid').innerHTML = T.skills.map(s => {
+    const done = trainProg(s.id).done.length, total = s.goals.length;
+    const week = sessionsFor(s.id).filter(x => x.ts >= Date.now() - 7 * DAY).length;
+    return `<button class="skill" data-skill="${s.id}"><span class="skill-ic">${s.icon}</span><b>${esc(s.name)}</b>
+      <div class="bar"><i style="width:${Math.round(done / total * 100)}%"></i></div>
+      <small>${done === total ? '🏅 Mastered!' : `${done}/${total} goals`} · ${week} drill${week === 1 ? '' : 's'} this week</small></button>`;
+  }).join('');
+  $('skillGrid').querySelectorAll('[data-skill]').forEach(b => b.onclick = () => openSkill(b.dataset.skill));
+  $('drillRules').innerHTML = T.rules.map(r => `<li>${r}</li>`).join('');
+  $('drillCues').innerHTML = T.cues.map(([w, m]) => `<tr><td><b>${esc(w)}</b></td><td>${esc(m)}</td></tr>`).join('');
+  $('drillSources').innerHTML = T.sources.map(([n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a></li>`).join('');
+  $('drillLog').innerHTML = sessionsFor().slice(0, 15).map(sessLi).join('') || '<li>No drills logged yet. Pick a skill above to start.</li>';
+  if (drillSkill) renderSkill();
+}
+function openSkill(id) {
+  const s = T.skills.find(k => k.id === id); if (!s) return;
+  drillSkill = id;
+  $('drillHome').classList.add('hidden'); $('drillSkill').classList.remove('hidden');
+  $('drillSkill').innerHTML = `
+    <button class="btn ghost" id="skBack">← All skills</button>
+    <div class="card"><h2>${s.icon} ${esc(s.name)}</h2>
+      <p class="cue">Cue: <b>${esc(s.cue)}</b></p><p class="why">${s.why}</p>
+      <div class="bar big"><i id="skBar"></i></div><small id="skProg"></small></div>
+    <div class="card"><h2>Choose your style</h2><div class="chips" id="skStyles"></div><p class="hint" id="skStyleBlurb"></p>
+      <h3 class="sub">How to train it</h3><ol class="steps-list" id="skSteps"></ol></div>
+    <div class="card"><h2>🎯 Goals</h2>
+      <p class="hint">Tick a goal when she gets it right about 8 times out of 10. Work on the first unticked one; if she struggles, go back a step.</p>
+      <ul class="goals" id="skGoals"></ul></div>
+    <div class="card"><h2>💡 Top tips</h2><ul class="tips">${s.tips.map(t => `<li>${t}</li>`).join('')}</ul>
+      <h3 class="sub">🚫 Avoid</h3><ul class="tips avoid">${s.avoid.map(t => `<li>${t}</li>`).join('')}</ul></div>
+    <div class="card"><h2>📝 Log a drill session</h2>
+      <div class="form-grid">
+        <label>Minutes <input id="skMin" type="number" min="1" value="5" inputmode="numeric"></label>
+        <label>How did it go? <select id="skMood"><option value="3">🤩 Nailed it</option><option value="2" selected>😐 Getting there</option><option value="1">😫 Hard work</option></select></label>
+      </div>
+      <input id="skNote" placeholder="Notes (optional), e.g. came from the kitchen 4 out of 5" maxlength="140">
+      <button class="btn big" id="skLog">Log session</button>
+      <ul class="list" id="skSessions"></ul></div>`;
+  $('skBack').onclick = closeSkill;
+  $('skLog').onclick = () => {
+    const mins = parseInt($('skMin').value, 10) || 5;
+    addEntry({ type: 'session', ts: Date.now(), skill: id, mins, mood: +$('skMood').value, note: $('skNote').value.trim() });
+    $('skNote').value = ''; toast(pick(DRILL_QUIPS));
+  };
+  render(); window.scrollTo(0, 0);
+}
+function renderSkill() {
+  const s = T.skills.find(k => k.id === drillSkill); if (!s || !$('skGoals')) return;
+  const st = skillStyle(s.id), done = new Set(trainProg(s.id).done);
+  $('skStyles').innerHTML = Object.entries(T.styles).map(([k, v]) => `<button class="chip ${k === st ? 'active' : ''}" data-style="${k}">${v.icon} ${v.name}</button>`).join('');
+  $('skStyleBlurb').textContent = T.styles[st].blurb;
+  $('skSteps').innerHTML = s.methods[st].map(x => `<li>${x}</li>`).join('');
+  const next = s.goals.findIndex((_, i) => !done.has(i));
+  $('skGoals').innerHTML = s.goals.map((g, i) => `<li class="${done.has(i) ? 'done' : ''} ${i === next ? 'next' : ''}" data-goal="${i}">
+    <span class="tick">${done.has(i) ? '✓' : i + 1}</span><span>${esc(g)}${i === next ? ' <em>← working on this</em>' : ''}</span></li>`).join('');
+  $('skBar').style.width = Math.round(done.size / s.goals.length * 100) + '%';
+  $('skProg').textContent = `${done.size} of ${s.goals.length} goals passed` + (done.size === s.goals.length ? ' · 🏅 MASTERED!' : '');
+  $('skSessions').innerHTML = sessionsFor(s.id).slice(0, 8).map(sessLi).join('');
+  $('skStyles').querySelectorAll('[data-style]').forEach(b => b.onclick = () => {
+    settings.trainStyle = Object.assign({}, settings.trainStyle, { [s.id]: b.dataset.style }); saveSettings();
+  });
+  $('skGoals').querySelectorAll('[data-goal]').forEach(el => el.onclick = () => {
+    const i = +el.dataset.goal, d = new Set(trainProg(s.id).done), had = d.has(i);
+    had ? d.delete(i) : d.add(i);
+    addEntry({ id: 'train-' + s.id, type: 'train', skill: s.id, ts: Date.now(), done: [...d].sort((a, b) => a - b) });
+    if (!had) toast(d.size === s.goals.length ? `🏅 ${s.name}: MASTERED! Promotion incoming.` : pick(GOAL_QUIPS));
+  });
+}
+function closeSkill() { drillSkill = null; $('drillSkill').classList.add('hidden'); $('drillHome').classList.remove('hidden'); render(); window.scrollTo(0, 0); }
+
 // ---------- food ----------
 $('fAdd').onclick = () => {
   const grams = parseInt($('fLog').value, 10);
@@ -1097,13 +1186,13 @@ idb.all('photos').catch(() => []).then(list => {
   const saved = load('stella.fb', null); if (saved) connect(saved);
 });
 // ---------- "new orders from HQ": what's new after an update ----------
-const APP_VERSION = '2026.12.01-7';
+const APP_VERSION = '2026.12.01-8';
 const WHATS_NEW = [
-  "<b>Patrols no longer restart after you stop them.</b> (Saving a GPS route was quietly crashing. It's been court-martialled.)",
-  "<b>New Patrol complete screen.</b> Check the minutes, save the patrol, save it as a ⭐ favourite route, keep walking, or bin it.",
-  "<b>Favourite routes with a timer.</b> Pick the route before you leave and tap ⏱️ Start timer. It keeps counting with the app closed. Tap End patrol when you're home.",
-  "<b>Forgot to stop the timer?</b> Fix the minutes on the Patrol complete screen.",
-  "<b>Updates now announce themselves</b>, as you can see. Lucky you.",
+  "<b>🎯 Boot camp is open!</b> A new Drill tab for training a recruit with, let's say, <i>selective hearing</i>.",
+  "<b>Pick a skill:</b> respond to her name, come when called, lie down, or stay calm when dogs sneak up.",
+  "<b>Each skill has</b> step-by-step instructions in 4 training styles (lure, capture, shaping or games), goals to tick off, top tips, and things to avoid.",
+  "<b>Log drill sessions</b> so everyone can see what's been practised. And agree the family cue words, so she hears the same thing from all of you.",
+  "<b>⚙ HQ moved</b> to the top right to make room. Same settings, new bunker.",
 ];
 function showWhatsNew() {
   openModal(`<h2>📯 New orders from HQ</h2>

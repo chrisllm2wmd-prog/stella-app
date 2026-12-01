@@ -246,3 +246,41 @@ label.check input { width: 22px; height: 22px; accent-color: var(--orange); }
 .update-banner { position: sticky; top: 90px; z-index: 400; }
 .news { padding-left: 18px; line-height: 1.45; }
 .news li { margin-bottom: 8px; font-size: .92rem; }
+
+/* ---------- boot camp ---------- */
+.top .help-btn + .help-btn { margin-left: -6px; }
+.badges { display: grid; gap: 8px; }
+.badge { display: flex; gap: 10px; align-items: center; background: var(--green-dark); color: var(--cream); border-radius: 6px; padding: 8px 10px; }
+.badge > span { font-size: 1.6rem; }
+.badge b { display: block; color: #f3c64a; font-size: .9rem; }
+.badge small { color: #d8d0b0; font-size: .78rem; }
+.skill-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.skill { font: inherit; text-align: left; background: var(--sage-soft); border: 2px solid var(--line); border-radius: 8px; padding: 12px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 6px; color: var(--ink); box-shadow: 0 3px 0 var(--line); }
+.skill:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+.skill-ic { font-size: 1.8rem; }
+.skill b { font-size: .95rem; line-height: 1.2; color: var(--green-dark); }
+.skill small { color: var(--muted); font-size: .72rem; }
+.bar { height: 8px; background: #cfc49c; border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--orange), #f3a23a); transition: width .6s; }
+.bar.big { height: 12px; margin: 10px 0 4px; }
+.cue { margin: 0 0 6px; } .cue b { color: var(--orange-dark); }
+.why { margin: 0 0 4px; line-height: 1.45; font-size: .92rem; }
+h3.sub { font-family: var(--stencil); font-weight: 400; font-size: .95rem; letter-spacing: 1px; color: var(--green-dark); margin: 14px 0 6px; text-transform: uppercase; }
+.steps-list { padding-left: 22px; margin: 0; }
+.steps-list li { margin-bottom: 8px; line-height: 1.45; font-size: .93rem; }
+.tips { padding-left: 20px; margin: 0; }
+.tips li { margin-bottom: 7px; line-height: 1.45; font-size: .9rem; }
+.tips.avoid li::marker { content: '✗  '; color: #a3260c; }
+.goals { list-style: none; padding: 0; margin: 0; }
+.goals li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: .92rem; line-height: 1.35; }
+.goals .tick { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--green); display: grid; place-items: center; font-weight: 700; font-size: .8rem; color: var(--green-dark); }
+.goals li.done .tick { background: var(--green); color: #fff; }
+.goals li.done > span:last-child { color: var(--muted); text-decoration: line-through; }
+.goals li.next .tick { border-color: var(--orange); color: var(--orange-dark); }
+.goals em { color: var(--orange-dark); font-style: normal; font-weight: 700; font-size: .78rem; }
+.cues { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.cues td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cues td:first-child { white-space: nowrap; color: var(--orange-dark); }
+.sources { padding-left: 18px; margin: 0; font-size: .85rem; line-height: 1.6; }
+#drillSkill > .btn { margin-bottom: 10px; }
